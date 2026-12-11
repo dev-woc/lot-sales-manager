@@ -34,7 +34,7 @@ npm run lint    # ESLint (flat config)
 npm test        # Vitest
 ```
 
-Other scripts: `npm run typecheck` (`tsc --noEmit`), `npm run test:watch`.
+Other scripts: `npm run typecheck` (`tsc --noEmit`), `npm run test:watch`, `npm run db:seed` (dry-run by default; `--apply` needs `DATABASE_URL`).
 
 ### Environment
 
