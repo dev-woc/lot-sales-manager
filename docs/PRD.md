@@ -172,6 +172,7 @@ deviate:
    run against a shared DB by the pipeline).
 2. Vehicle data model + manifest ingestion: load manifest.tsv into the
    DB schema, one record per vehicle folder, photos linked correctly.
+   — DONE (migration 0002 + `npm run db:seed`)
 3. Listing page: render one vehicle's photos + fields as a real page,
    using the seed data, with "not entered" placeholders for missing
    fields.
