@@ -1,0 +1,25 @@
+/**
+ * Canonical placeholder for a value the user has not entered yet.
+ *
+ * Deliberately lowercase and deliberately not `"0"`.
+ */
+export const NOT_ENTERED = 'not entered'
+
+/**
+ * Render a value for display, never inventing data.
+ *
+ * Display rule: a value that was never entered (`null`, `undefined`, or the
+ * empty string) renders as `NOT_ENTERED`. We must NEVER invent, derive, or
+ * compute a number for a missing value -- in particular a missing value must
+ * never be coerced to `0`, because `0` reads as a real, deliberate entry to the
+ * operator. A genuine `0` (the number zero, or the string `'0'`) IS an entered
+ * value and must render as `'0'`, not as `NOT_ENTERED`.
+ *
+ * Pure function: no I/O, no imports, no side effects.
+ */
+export function displayValue(v: unknown): string {
+  if (v === null || v === undefined || v === '') {
+    return NOT_ENTERED
+  }
+  return String(v)
+}
