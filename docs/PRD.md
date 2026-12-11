@@ -27,34 +27,44 @@ what's making money, without him touching a spreadsheet.
   to (marketplace, site, etc.) -- out of v1's direct control, but the
   listing output must be good enough to post there by hand.
 
-## 3. Open questions (TBD (Jordan) -- defaults used until answered)
+## 3. Open questions -- Jordan's kickoff answers, 2026-12-11 18:32 UTC
 
-1. State of operation and dealer license type.
-   Default: TBD (Jordan) -- assume no special handling (e.g. no
-   title-washing/odometer rules beyond federal baseline) until confirmed.
-2. Retail, wholesale, or both.
-   Default: TBD (Jordan) -- assume retail-first (matches the 9-vehicle
-   seed set), wholesale deferred to v1.1.
-3. Lot size and typical price band.
-   Default: TBD (Jordan) -- assume small lot (seed set: 9 units) and
-   typical price $8k-$25k based on the manifest's vehicle mix (Hyundai
-   Santa Fe through a travel trailer).
-4. Where listings get posted today (Facebook Marketplace, Craigslist,
-   a dealer site, etc.).
-   Default: TBD (Jordan) -- assume Facebook Marketplace + a simple
-   public listings page this project builds, until told otherwise.
-5. Whether an app/repo already exists beyond this one.
-   Default: no -- confirmed by routing note, this repo is the
-   greenfield start.
-6. Hosting budget / Vercel+Neon account ownership for this project.
-   Default: house standard (Vercel + Neon on Jordan's dev-woc account),
-   needs Jordan's go-ahead before any paid tier or new service account.
+Jordan answered all 5 kickoff questions in #lot-sales-manager at 18:32 UTC:
+'1.FL 2.both 3.not sure, 4. Facebook 5.yes'. Resolved below.
+
+1. State of operation: **Florida**. Dealer license type itself is still
+   unspecified (Jordan gave the state, not the license class). OPEN
+   LEGAL-RISK FLAG, tracked here and in BLOCKERS.md -- do not block build
+   on it, but no advertising copy may claim a specific license/dealer
+   status until confirmed. Flag for an attorney or FL DHSMV, never
+   decided by this project (per SOUL.md).
+2. Retail, wholesale, or both: **both**, confirmed in scope for v1 (see
+   section 4 -- wholesale workflow moved from "deferred to v1.1" to
+   in-scope data + listing support alongside retail).
+3. Lot size and typical price band: **not sure** (Jordan). Keep the
+   manifest-derived defaults: small lot (seed set: 9 units), typical
+   price $8k-$25k based on the manifest's vehicle mix (Hyundai Santa Fe
+   through a travel trailer). No change needed.
+4. Listings channel: **Facebook Marketplace**, confirmed -- matches the
+   default already assumed (Facebook Marketplace + the public listings
+   page this project builds).
+5. Hosting: **yes**, Vercel + Neon on Jordan's dev-woc account approved.
+   Proceed, no paid-tier gate pending.
+
+Whether an app/repo already exists beyond this one: confirmed no, this
+repo is the greenfield start.
 
 ## 4. V1 scope
 
 Goal: turn the 9-vehicle seed set into 9 real, correct, published-ready
-listings, plus a minimal inventory/aging tracker, with nothing
-fabricated.
+listings covering both retail and wholesale, plus a minimal
+inventory/aging tracker, with nothing fabricated.
+
+Scope note (2026-12-11): per Jordan's kickoff answer, retail AND
+wholesale are both in scope for v1 -- wholesale is no longer deferred to
+v1.1. Wholesale-spread fields and a wholesale-facing listing/copy block
+are in-scope build items; see section 5 for what wholesale *automation*
+(outreach, dealer-to-dealer workflow) still stays out of v1.
 
 In scope:
 - **Listing data model**: one record per vehicle (year/make/model/trim
@@ -85,9 +95,9 @@ In scope:
 
 - Rentals (fleet criteria, insurance, ownership structure) -- explicitly
   a later, optional test per SOUL.md; needs Jordan's decision first.
-- Wholesale workflow automation (dealer-to-dealer moves) -- track the
-  *data* (wholesale spread field exists) but no automated wholesale
-  listing/outreach flow in v1.
+- **Wholesale outreach/dealer-to-dealer automation** -- wholesale data
+  and listing copy are in scope (section 4), but no automated
+  dealer-to-dealer outreach or matching flow in v1.
 - Lead CRM / texting / marketing-consent tracking -- draft-only per
   SOUL.md; no automated outbound messaging in v1.
 - Auction bidding or any automated "max bid" execution -- the max-bid
@@ -136,10 +146,12 @@ deviate:
   mistakes an empty field for a zero. Mitigation: UI and reports must
   render missing cost data as "not entered", never as $0 or an
   estimate dressed up as real.
-- **Licensing/legal exposure is state-specific and unconfirmed** (see
-  open question 1). Mitigation: no advertising copy claims a specific
-  license/dealer status until confirmed; flag clearly and point to an
-  attorney/state agency, per SOUL.md.
+- **Licensing/legal exposure is FL-specific and the license TYPE is
+  still unconfirmed** (state confirmed FL 2026-12-11; license class
+  TBD). OPEN LEGAL-RISK FLAG -- not a build blocker. Mitigation: no
+  advertising copy claims a specific license/dealer status until
+  confirmed; flag clearly and point to an attorney/FL DHSMV, per
+  SOUL.md.
 - **Public repo + real vehicle photos.** Photos of real inventory are
   fine to publish (that's the point -- they're meant for listings), but
   any VIN, customer, or lead data must never land in this public repo.
