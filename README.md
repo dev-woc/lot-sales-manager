@@ -7,13 +7,20 @@ listing generation from real lot photos.
 Origin: adapted from an OpenClaw template (`lot-sales-manager` CLAW.md,
 2026-12-05) into the current Hermes pipeline.
 
-Real seed data: `data-2026-12-08/` -- 9 vehicles, 68 photos, manifest.tsv,
-collected 2026-12-08, not yet turned into listings.
+Status: scaffold stage. See [`docs/PRD.md`](docs/PRD.md) for the v1
+scope, stack, open questions, and milestones -- it's the source of
+truth; this file doesn't duplicate it.
 
-## Scope
+Real seed data: `data-2026-12-08/` -- 9 real vehicles, 68 photos,
+`manifest.tsv` (file -> vehicle -> size mapping), collected 2026-12-08,
+not yet turned into listings. No VIN/price/mileage/cost data exists
+for these units yet; that comes from the owner and is never fabricated.
 
-`docs/PRD.md` is the source of truth for scope, milestones, and stack
-decisions. Read it there rather than duplicating it here.
+Stack (v1): Next.js on Vercel, Neon (Postgres) for vehicle/listing data.
+Build pipeline: `agent-engineer` orchestrator, tracked via Linear
+(team WAY).
+
+Public repo: no customer, lead, or financial PII is ever committed here.
 
 ## Development
 
