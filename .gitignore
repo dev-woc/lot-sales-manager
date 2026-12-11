@@ -6,3 +6,9 @@ node_modules/
 __pycache__/
 *.pyc
 .agent-engineer/
+.next/
+out/
+build/
+coverage/
+next-env.d.ts
+*.tsbuildinfo
