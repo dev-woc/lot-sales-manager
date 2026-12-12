@@ -1,6 +1,7 @@
 import type { VehicleRecord } from '../../lib/vehicles'
 import { vehicleTitle } from '../../lib/vehicles'
 import { formatDays, vehicleAging } from '../../lib/aging'
+import { THUMB_SIZES, THUMB_WIDTHS, photoSrcSet, photoUrl } from '../../lib/photo-src'
 
 export default function VehicleIndex({
   vehicles,
@@ -17,7 +18,7 @@ export default function VehicleIndex({
         until real per-unit dates are entered.
       </p>
       <ul className="vehicle-grid" aria-label="Vehicles">
-        {vehicles.map((v) => {
+        {vehicles.map((v, index) => {
           const title = vehicleTitle(v)
           const { days, bucket } = vehicleAging(v, asOf)
           const first = [...v.photos].sort((a, b) => a.position - b.position)[0]
@@ -28,11 +29,15 @@ export default function VehicleIndex({
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
                     className="vehicle-thumb"
-                    src={`/vehicles/${v.folderName}/photos/${first.filename}`}
+                    src={photoUrl(v.folderName, first.filename, 400)}
+                    srcSet={photoSrcSet(v.folderName, first.filename, THUMB_WIDTHS)}
+                    sizes={THUMB_SIZES}
                     alt={`${title} thumbnail`}
                     width={400}
                     height={300}
-                    loading="lazy"
+                    // First card is above the fold: eager + high priority.
+                    fetchPriority={index === 0 ? 'high' : undefined}
+                    loading={index === 0 ? undefined : 'lazy'}
                     decoding="async"
                   />
                 ) : (
