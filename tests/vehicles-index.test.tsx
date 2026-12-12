@@ -52,6 +52,106 @@ describe('VehicleIndex', () => {
   })
 })
 
+// WAY-157: responsive card grid contract.
+describe('VehicleIndex card grid (WAY-157)', () => {
+  const asOf = new Date(Date.UTC(2026, 11, 11))
+
+  it('each card is a single link wrapping the thumbnail and title', () => {
+    const vehicles = getAllVehicles()
+    const { container } = render(<VehicleIndex vehicles={vehicles} asOf={asOf} />)
+    const lis = items(container)
+    expect(lis).toHaveLength(9)
+    vehicles.forEach((v, i) => {
+      const li = lis[i]
+      const anchors = li.querySelectorAll('a')
+      expect(anchors).toHaveLength(1)
+      const a = anchors[0]
+      expect(a.getAttribute('href')).toBe(`/vehicles/${v.folderName}`)
+      expect(a.classList.contains('vehicle-card-link')).toBe(true)
+
+      const imgs = li.querySelectorAll('img')
+      expect(imgs).toHaveLength(1)
+      expect(imgs[0].closest('a')).toBe(a)
+
+      const title = li.querySelector('[data-field="title"]')
+      expect(title).not.toBeNull()
+      expect(a.contains(title)).toBe(true)
+      expect(title?.textContent).toBe(vehicleTitle(v))
+
+      const days = li.querySelector('[data-field="days"]')
+      const bucket = li.querySelector('[data-field="bucket"]')
+      expect(days).not.toBeNull()
+      expect(bucket).not.toBeNull()
+      expect(a.contains(days)).toBe(true)
+      expect(a.contains(bucket)).toBe(true)
+
+      expect(
+        [...li.childNodes].every(
+          (n) => n === a || (n.nodeType === 3 && !n.textContent?.trim()),
+        ),
+      ).toBe(true)
+    })
+  })
+
+  it('thumbnail has explicit width/height attributes and lazy loading', () => {
+    const vehicles = getAllVehicles()
+    const { container } = render(<VehicleIndex vehicles={vehicles} asOf={asOf} />)
+    const lis = items(container)
+    expect(lis).toHaveLength(9)
+    vehicles.forEach((v, i) => {
+      const img = lis[i].querySelector('img')
+      expect(img).not.toBeNull()
+      expect(img?.getAttribute('width')).toBe('400')
+      expect(img?.getAttribute('height')).toBe('300')
+      expect(img?.getAttribute('loading')).toBe('lazy')
+      expect(img?.classList.contains('vehicle-thumb')).toBe(true)
+      expect(img?.getAttribute('alt')).toBe(`${vehicleTitle(v)} thumbnail`)
+    })
+  })
+
+  it('shows labelled meta and an aging badge', () => {
+    const { container } = render(<VehicleIndex vehicles={getAllVehicles()} asOf={asOf} />)
+    const lis = items(container)
+    expect(lis).toHaveLength(9)
+    for (const li of lis) {
+      expect(li.querySelector('.vehicle-card-days')?.textContent).toBe('On lot: 3 days')
+      const badge = li.querySelector('.aging-badge')
+      expect(badge?.textContent).toBe('0-30 days')
+      expect(badge?.getAttribute('data-bucket')).toBe('0-30')
+    }
+  })
+
+  it.each([
+    [Date.UTC(2026, 11, 8), '0 days'],
+    [Date.UTC(2026, 11, 9), '1 day'],
+    [Date.UTC(2026, 11, 10), '2 days'],
+    [Date.UTC(2026, 11, 11), '3 days'],
+  ])('pluralizes days label at %s as %s', (ts, expected) => {
+    const { container } = render(
+      <VehicleIndex vehicles={getAllVehicles()} asOf={new Date(ts)} />,
+    )
+    const lis = items(container)
+    expect(lis).toHaveLength(9)
+    for (const li of lis) {
+      expect(li.querySelector('[data-field="days"]')?.textContent).toBe(expected)
+    }
+    if (expected === '1 day') {
+      expect(container.textContent ?? '').not.toContain('1 days')
+    }
+  })
+
+  it('renders a labelled grid of cards inside main.inventory', () => {
+    const { container } = render(<VehicleIndex vehicles={getAllVehicles()} asOf={asOf} />)
+    expect(container.querySelector('ul.vehicle-grid[aria-label="Vehicles"]')).not.toBeNull()
+    const lis = items(container)
+    expect(lis).toHaveLength(9)
+    for (const li of lis) {
+      expect(li.classList.contains('vehicle-card')).toBe(true)
+    }
+    expect(container.querySelector('main.inventory')).not.toBeNull()
+  })
+})
+
 describe('/vehicles page', () => {
   it('computes aging from the current time', () => {
     vi.useFakeTimers()
