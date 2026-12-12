@@ -76,16 +76,10 @@ a {
   color: inherit;
 }
 
-.gallery {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
-  gap: 0.5rem;
-}
-
+/* Gallery layout lives in app/vehicles/[folder]/gallery.css (WAY-159).
+   Global guard only: gallery photos never exceed their container (WAY-157). */
 .gallery img {
   max-width: 100%;
-  height: auto;
-  border-radius: 0.25rem;
 }
 
 a:focus-visible,
@@ -93,6 +87,89 @@ a:focus-visible,
   outline: 2px solid currentColor;
   outline-offset: 2px;
   border-radius: 2px;
+}
+
+/* <dl> rows: wrapper div that keeps dt/dd pairs in the parent grid. */
+.dl-row {
+  display: contents;
+}
+
+/* Vehicle detail page (/vehicles/[folder]) */
+main.vehicle-detail {
+  max-width: 72rem;
+}
+
+@media (max-width: 767px) {
+  main.vehicle-detail {
+    padding: 1rem;
+  }
+}
+
+.breadcrumb {
+  margin-bottom: 0.5rem;
+  font-size: 0.95rem;
+}
+
+.breadcrumb a {
+  display: inline-block;
+  padding: 0.25rem 0;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.breadcrumb a:hover {
+  color: var(--foreground);
+  text-decoration: underline;
+}
+
+.breadcrumb a:focus-visible {
+  color: var(--foreground);
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.vehicle-hero {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr);
+  margin-bottom: 1.5rem;
+}
+
+.hero-img {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 0.5rem;
+}
+
+/* On phones, cap the hero so the facts panel starts above the fold. */
+@media (max-width: 767px) {
+  .hero-img {
+    max-height: 40vh;
+  }
+}
+
+@media (min-width: 768px) {
+  .vehicle-hero {
+    grid-template-columns: minmax(0, 3fr) minmax(16rem, 2fr);
+    align-items: start;
+  }
+}
+
+.facts {
+  min-width: 0;
+}
+
+.facts dl {
+  margin: 0;
+}
+
+.facts dd {
+  overflow-wrap: anywhere;
 }
 
 /* Inventory list (WAY-157) */
