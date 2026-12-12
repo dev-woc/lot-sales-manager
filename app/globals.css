@@ -168,6 +168,28 @@ main.inventory {
   white-space: nowrap;
 }
 
+/* The badge holds an inner [data-field="bucket"] span plus a trailing
+   " days" text node; keep both on one line inside a single pill. */
+.aging-badge [data-field="bucket"] {
+  display: inline;
+  white-space: inherit;
+}
+
+/* "On lot: N days" line: muted meta styling, never split mid-phrase. */
+.vehicle-card-days {
+  color: var(--muted);
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+
+.vehicle-card-meta .vehicle-card-days {
+  font-size: inherit;
+}
+
+.vehicle-card-days [data-field="days"] {
+  color: var(--foreground);
+}
+
 .aging-badge[data-bucket="46-60"] {
   border-color: #c9a227;
 }
@@ -193,5 +215,13 @@ main.inventory {
 
   .vehicle-card-link .vehicle-thumb {
     grid-row: 1 / span 2;
+    grid-column: 1;
+  }
+
+  .vehicle-card-link .vehicle-card-title,
+  .vehicle-card-link .vehicle-card-meta,
+  .vehicle-card-link > .vehicle-card-days {
+    grid-column: 2;
+    min-width: 0;
   }
 }
