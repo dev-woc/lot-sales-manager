@@ -28,9 +28,61 @@ describe('margin math', () => {
     expect(displayCents(frontGrossCents(full))).toBe('$1,300.00')
   })
 
+  // Acceptance (a), worked example in round made-up fixture numbers:
+  // price 1,000,000; costs 500,000 + 50,000 + 30,000 + 40,000 + 20,000.
+  it('(a) worked example: price 1,000,000 over 640,000 of cost gives front gross 360,000', () => {
+    const v: MarginInputs = {
+      price_cents: 1000000,
+      purchase_price_cents: 500000,
+      auction_fee_cents: 50000,
+      transport_cost_cents: 30000,
+      recon_cost_cents: 40000,
+      holding_cost_cents: 20000,
+    }
+    expect(allInCostCents(v)).toBe(640000)
+    expect(frontGrossCents(v)).toBe(360000)
+    expect(displayCents(allInCostCents(v))).toBe('$6,400.00')
+    expect(displayCents(frontGrossCents(v))).toBe('$3,600.00')
+  })
+
   it('includes holding cost rather than deferring it', () => {
     const withoutHolding = { ...full, holding_cost_cents: 0 }
     expect(allInCostCents(full)! - allInCostCents(withoutHolding)!).toBe(20000)
+  })
+
+  // Holding cost is a plain operator-entered amount: it enters the sum exactly
+  // as given, one-for-one. It is never derived from days-in-inventory, a
+  // per-day rate, or anything else -- so the same 4 base costs plus any holding
+  // figure H must give exactly base + H, for arbitrary H.
+  it('passes holding cost through one-for-one, never derived from a rate or aging days', () => {
+    const base: MarginInputs = {
+      price_cents: 1000000,
+      purchase_price_cents: 500000,
+      auction_fee_cents: 50000,
+      transport_cost_cents: 30000,
+      recon_cost_cents: 40000,
+      holding_cost_cents: 0,
+    }
+    const baseCost = 620000
+    for (const holding of [0, 1, 20000, 137500, 999999]) {
+      const v = { ...base, holding_cost_cents: holding }
+      expect(allInCostCents(v)).toBe(baseCost + holding)
+      expect(frontGrossCents(v)).toBe(1000000 - baseCost - holding)
+    }
+  })
+
+  // The function reads only the 5 declared cost fields: aging-days/rate fields
+  // supplied by a caller are ignored, so holding cost can never be computed
+  // from them.
+  it('ignores any aging-days or holding-rate field a caller might pass', () => {
+    const v = {
+      ...full,
+      days_in_inventory: 62,
+      holding_rate_cents_per_day: 1500,
+      holding_cost_cents: 20000,
+    } as MarginInputs
+    expect(allInCostCents(v)).toBe(620000)
+    expect(frontGrossCents(v)).toBe(130000)
   })
 
   it('treats a real 0 as entered', () => {
@@ -38,6 +90,30 @@ describe('margin math', () => {
     expect(allInCostCents(v)).toBe(595000)
     expect(frontGrossCents(v)).toBe(155000)
   })
+
+  // A real 0 is an entered value in EVERY field, cost inputs and price alike:
+  // it must yield a number, never null / "not entered". [key, all-in, front gross]
+  const ZERO_CASES = [
+    ['price_cents', 620000, -620000],
+    ['purchase_price_cents', 120000, 630000],
+    ['auction_fee_cents', 595000, 155000],
+    ['transport_cost_cents', 590000, 160000],
+    ['recon_cost_cents', 575000, 175000],
+    ['holding_cost_cents', 600000, 150000],
+  ] as const
+
+  it.each(ZERO_CASES)(
+    'a real 0 for %s counts as entered: all-in %i, front gross %i',
+    (key, allIn, frontGross) => {
+      const v = { ...full, [key]: 0 } as MarginInputs
+      expect(allInCostCents(v)).toBe(allIn)
+      expect(frontGrossCents(v)).toBe(frontGross)
+      expect(allInCostCents(v)).not.toBeNull()
+      expect(frontGrossCents(v)).not.toBeNull()
+      expect(displayCents(allInCostCents(v))).not.toBe('not entered')
+      expect(displayCents(frontGrossCents(v))).not.toBe('not entered')
+    },
+  )
 
   // Acceptance (b): exactly one missing input -> null / "not entered".
   describe.each([null, undefined])('missing cost value %s', (missing) => {
@@ -66,11 +142,15 @@ describe('margin math', () => {
     }
   })
 
-  it('has cost but null front gross when price is missing', () => {
+  // Acceptance (b) for the sixth input: `price_cents` missing (null or
+  // undefined) leaves all-in cost intact but makes front gross null -- never
+  // the cost figure itself, and never a partial sum.
+  it('(b) price_cents missing yields null front gross, not the all-in cost', () => {
     for (const price_cents of [null, undefined]) {
       const v = { ...full, price_cents }
       expect(allInCostCents(v)).toBe(620000)
       expect(frontGrossCents(v)).toBeNull()
+      expect(frontGrossCents(v)).not.toBe(620000)
       expect(displayCents(frontGrossCents(v))).toBe('not entered')
     }
   })
@@ -108,5 +188,19 @@ describe('margin math', () => {
 
   it('allows negative front gross', () => {
     expect(frontGrossCents({ ...full, price_cents: 500000 })).toBe(-120000)
+  })
+
+  // A key omitted entirely (e.g. a row read before the column existed) is the
+  // same as undefined: null, never 0.
+  it('treats an omitted key the same as undefined, never 0', () => {
+    for (const key of COST_KEYS) {
+      const v = { ...full } as Record<string, number | null | undefined>
+      delete v[key]
+      expect(allInCostCents(v as unknown as MarginInputs)).toBeNull()
+      expect(frontGrossCents(v as unknown as MarginInputs)).toBeNull()
+    }
+    const noPrice = { ...full } as Record<string, number | null | undefined>
+    delete noPrice.price_cents
+    expect(frontGrossCents(noPrice as unknown as MarginInputs)).toBeNull()
   })
 })
