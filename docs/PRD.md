@@ -176,6 +176,7 @@ deviate:
 3. Listing page: render one vehicle's photos + fields as a real page,
    using the seed data, with "not entered" placeholders for missing
    fields.
+   — DONE (app/vehicles/[folder]/page.tsx, reads seed data via scripts/lib/manifest.mjs; Neon wiring deferred until provisioned)
 4. Listings index + basic aging calculation: list all 9 units, compute
    days-in-inventory and aging bucket from a seed/created date.
 5. Cost/margin fields + "not entered" handling: all-in cost inputs,
