@@ -27,9 +27,14 @@ export function displayValue(v: unknown): string {
 /**
  * Render an amount in cents as USD. A missing value (`null`/`undefined`) is
  * `NOT_ENTERED`; a real `0` is a deliberate entry and renders `$0.00`.
+ *
+ * A non-finite number (`NaN`, `Infinity`) is also `NOT_ENTERED`: it is not an
+ * amount anyone entered, and `Intl.NumberFormat` would otherwise render it as
+ * `$NaN` / `$∞` -- a fabricated-looking figure, which is exactly what the
+ * "never invent data" rule forbids.
  */
 export function displayCents(v: number | null | undefined): string {
-  if (v === null || v === undefined) {
+  if (v === null || v === undefined || !Number.isFinite(v)) {
     return NOT_ENTERED
   }
   return new Intl.NumberFormat('en-US', {

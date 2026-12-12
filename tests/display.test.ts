@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { NOT_ENTERED, displayValue } from '../lib/display'
+import { NOT_ENTERED, displayCents, displayValue } from '../lib/display'
 
 describe('NOT_ENTERED', () => {
   it('is the exact lowercase phrase used across the project', () => {
@@ -61,4 +61,43 @@ describe('displayValue', () => {
     expect(displayValue(null)).toBe(displayValue(null))
     expect(displayValue('x')).toBe(displayValue('x'))
   })
+})
+
+describe('displayCents', () => {
+  it('renders null and undefined as "not entered"', () => {
+    expect(displayCents(null)).toBe(NOT_ENTERED)
+    expect(displayCents(undefined)).toBe(NOT_ENTERED)
+  })
+
+  it('renders a real 0 as $0.00, never as "not entered"', () => {
+    expect(displayCents(0)).toBe('$0.00')
+    expect(displayCents(0)).not.toBe(NOT_ENTERED)
+  })
+
+  it('renders whole cents as USD with two decimal places', () => {
+    expect(displayCents(12345)).toBe('$123.45')
+    expect(displayCents(1)).toBe('$0.01')
+    expect(displayCents(100)).toBe('$1.00')
+  })
+
+  it('groups thousands', () => {
+    expect(displayCents(620000)).toBe('$6,200.00')
+    expect(displayCents(100000000)).toBe('$1,000,000.00')
+  })
+
+  it('renders a negative amount as a negative dollar figure', () => {
+    expect(displayCents(-120000)).toBe('-$1,200.00')
+  })
+
+  // A non-finite number is not an amount anyone entered. Rendering it would
+  // produce "$NaN" / "$∞" -- a fabricated-looking figure, which is exactly
+  // what the "never invent data" rule forbids.
+  it.each([NaN, Infinity, -Infinity])(
+    'renders the non-finite value %s as "not entered", never a dollar figure',
+    (bad) => {
+      expect(displayCents(bad)).toBe(NOT_ENTERED)
+      expect(displayCents(bad)).not.toContain('$')
+      expect(displayCents(bad)).not.toMatch(/NaN|∞/)
+    },
+  )
 })

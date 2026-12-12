@@ -145,7 +145,11 @@ deviate:
   structurally "not entered" until Jordan supplies it. Risk: someone
   mistakes an empty field for a zero. Mitigation: UI and reports must
   render missing cost data as "not entered", never as $0 or an
-  estimate dressed up as real.
+  estimate dressed up as real. A value that is not a real, finite
+  number (`null`, `undefined`, `NaN`, `Infinity`) is "not entered";
+  only a finite number counts as an entered amount, so a real `0`
+  shows as `$0.00` while a non-finite value never renders as a dollar
+  figure.
 - **Licensing/legal exposure is FL-specific and the license TYPE is
   still unconfirmed** (state confirmed FL 2026-12-11; license class
   TBD). OPEN LEGAL-RISK FLAG -- not a build blocker. Mitigation: no
@@ -182,7 +186,7 @@ deviate:
    — DONE (app/vehicles/page.tsx + lib/aging.ts; intake date is a shared placeholder 2026-12-08 for all 9 units until Jordan supplies per-unit dates)
 5. Cost/margin fields + "not entered" handling: all-in cost inputs,
    front gross calc, correct empty-state rendering.
-   — DONE (lib/margin.ts + all-in cost / front gross on app/vehicles/[folder]/page.tsx; any missing input renders "not entered"; holding cost deferred until a column exists)
+   — DONE (lib/margin.ts + all-in cost / front gross on app/vehicles/[folder]/page.tsx; any missing input renders "not entered"; holding cost added as the 5th required all-in input (vehicles.holding_cost_cents, db/migrations/0003_holding_cost.sql; WAY-130)
 6. Status report generator: a script/endpoint that produces the
    #lot-sales-manager status format (blocking decisions, aging,
    pipeline, next three actions).

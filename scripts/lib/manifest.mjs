@@ -101,5 +101,6 @@ export function buildVehicleRecords(tsvText) {
     auction_fee_cents: null,
     transport_cost_cents: null,
     recon_cost_cents: null,
+    holding_cost_cents: null,
   }))
 }

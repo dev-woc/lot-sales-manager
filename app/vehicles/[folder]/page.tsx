@@ -43,6 +43,7 @@ export default async function VehiclePage({
     ['Auction fee', 'auction_fee', displayCents(v.auction_fee_cents)],
     ['Transport cost', 'transport_cost', displayCents(v.transport_cost_cents)],
     ['Recon cost', 'recon_cost', displayCents(v.recon_cost_cents)],
+    ['Holding cost', 'holding_cost', displayCents(v.holding_cost_cents)],
   ]
 
   return (
@@ -74,6 +75,11 @@ export default async function VehiclePage({
         <div style={{ display: 'contents' }}><dt>All-in cost</dt><dd data-calc="all_in_cost">{displayCents(allInCostCents(v))}</dd></div>
         <div style={{ display: 'contents' }}><dt>Front gross</dt><dd data-calc="front_gross">{displayCents(frontGrossCents(v))}</dd></div>
       </dl>
+      <p className="muted">
+        All-in cost = purchase price + auction fee + transport cost + recon
+        cost + holding cost. Front gross = price minus all-in cost. Shown only
+        when every input is entered.
+      </p>
     </main>
   )
 }

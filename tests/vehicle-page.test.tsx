@@ -33,11 +33,14 @@ describe('vehicle listing page', () => {
   it.each(CASES)('%s shows not entered for all fields', async (folder) => {
     const { container } = await renderPage(folder)
     const dds = [...container.querySelectorAll('dd[data-field]')]
-    expect(dds).toHaveLength(8)
+    expect(dds).toHaveLength(9)
     for (const dd of dds) {
       expect(dd.textContent).toBe('not entered')
       expect(['', '0', '$0.00']).not.toContain(dd.textContent)
     }
+    expect(
+      container.querySelector('dd[data-field="holding_cost"]')?.textContent,
+    ).toBe('not entered')
     const text = container.textContent ?? ''
     expect(text).not.toContain('$')
     expect(text).not.toMatch(/\$\s?\d/)
