@@ -43,12 +43,22 @@ const fixtures = vi.hoisted(() => {
     folderName: 'way130-fixture-one-missing',
     holding_cost_cents: null,
   }
+  // Price is $500 below all-in cost ($6,400), so front gross is -$500.
+  // Mileage is set here only to pin the "123,456 mi" format at the UI level.
+  const LOSS = {
+    ...FULL,
+    folderName: 'way161-fixture-loss',
+    mileage: 123456,
+    price_cents: 590000,
+  }
   return {
     FULL,
     ONE_MISSING,
+    LOSS,
     byFolder: {
       [FULL.folderName]: FULL,
       [ONE_MISSING.folderName]: ONE_MISSING,
+      [LOSS.folderName]: LOSS,
     } as Record<string, unknown>,
   }
 })
@@ -141,6 +151,7 @@ describe('vehicle page margin rows', () => {
     expect(dd).not.toBeNull()
     expect(dd!.textContent).toBe('not entered')
     // In particular: holding cost is never aging-days x a rate, and never $0.
+    expect(['$0', '$0.00']).not.toContain(dd!.textContent)
     expect(dd!.textContent).not.toContain('$')
     expect(dd!.textContent).not.toMatch(/\d/)
   })
@@ -155,17 +166,49 @@ describe('vehicle page margin rows', () => {
     // price 1,000,000 - (500,000 + 50,000 + 30,000 + 40,000 + 20,000) = 360,000
     const allIn = container.querySelector('dd[data-calc="all_in_cost"]')
     const frontGross = container.querySelector('dd[data-calc="front_gross"]')
-    expect(allIn?.textContent).toBe('$6,400.00')
-    expect(frontGross?.textContent).toBe('$3,600.00')
+    expect(allIn?.textContent).toBe('$6,400')
+    expect(frontGross?.textContent).toBe('$3,600')
     expect(frontGross?.textContent).not.toBe('not entered')
+    // A positive front gross is not flagged as a loss.
+    expect(frontGross?.classList.contains('loss')).toBe(false)
+    expect(frontGross?.hasAttribute('data-loss')).toBe(false)
 
     // Each entered field renders its own real amount, including holding cost.
     expect(
       container.querySelector('dd[data-field="holding_cost"]')?.textContent,
-    ).toBe('$200.00')
+    ).toBe('$200')
     expect(container.querySelector('dd[data-field="price"]')?.textContent).toBe(
-      '$10,000.00',
+      '$10,000',
     )
+    expect(container.querySelector('dd[data-fact="price"]')?.textContent).toBe(
+      '$10,000',
+    )
+    for (const [key, out] of [
+      ['purchase_price', '$5,000'],
+      ['auction_fee', '$500'],
+      ['transport_cost', '$300'],
+      ['recon_cost', '$400'],
+    ]) {
+      expect(container.querySelector(`dd[data-field="${key}"]`)?.textContent, key).toBe(out)
+    }
+  })
+
+  it('flags a negative front gross as a loss', async () => {
+    const { container } = await renderPage(fixtures.LOSS.folderName)
+
+    expect(container.querySelector('dd[data-calc="all_in_cost"]')?.textContent).toBe('$6,400')
+    const frontGross = container.querySelector('dd[data-calc="front_gross"]')!
+    expect(frontGross.textContent).toBe('-$500')
+    expect(frontGross.classList.contains('loss')).toBe(true)
+    expect(frontGross.getAttribute('data-loss')).toBe('true')
+    // The cost rows themselves are not loss-styled.
+    expect(container.querySelector('dd[data-calc="all_in_cost"]')?.classList.contains('loss')).toBe(false)
+  })
+
+  it('renders entered mileage with thousands separators and a unit', async () => {
+    const { container } = await renderPage(fixtures.LOSS.folderName)
+    expect(container.querySelector('dd[data-field="mileage"]')?.textContent).toBe('123,456 mi')
+    expect(container.querySelector('dd[data-fact="mileage"]')?.textContent).toBe('123,456 mi')
   })
 
   // Acceptance (a), negative half, at the UI level: dropping exactly ONE of the
@@ -178,6 +221,7 @@ describe('vehicle page margin rows', () => {
       const dd = container.querySelector(`dd[data-calc="${key}"]`)
       expect(dd).not.toBeNull()
       expect(dd!.textContent).toBe('not entered')
+      expect(dd!.classList.contains('loss')).toBe(false)
       // Never a partial estimate presented as real: no currency, no digits.
       expect(dd!.textContent).not.toContain('$')
       expect(dd!.textContent).not.toMatch(/\d/)
@@ -194,6 +238,7 @@ describe('vehicle page margin rows', () => {
       expect(dd!.textContent, key).toContain('$')
       expect(dd!.textContent, key).not.toBe('not entered')
       expect(dd!.textContent, key).not.toBe('$0.00')
+      expect(dd!.textContent, key).not.toBe('$0')
     }
 
     const text = container.textContent ?? ''
@@ -201,7 +246,7 @@ describe('vehicle page margin rows', () => {
     expect(text).not.toContain('undefined')
   })
 
-  it.each(vehicles.map((v) => [v.folderName]))('%s renders every required input as "not entered", never $0.00', async (folder) => {
+  it.each(vehicles.map((v) => [v.folderName]))('%s renders every required input as "not entered", never $0.00 or $0', async (folder) => {
     const { container } = await renderPage(folder)
 
     for (const key of REQUIRED_INPUT_FIELDS) {
@@ -209,6 +254,7 @@ describe('vehicle page margin rows', () => {
       expect(dd).not.toBeNull()
       expect(dd!.textContent).toBe('not entered')
       expect(dd!.textContent).not.toBe('$0.00')
+      expect(dd!.textContent).not.toBe('$0')
       expect(dd!.textContent).not.toContain('$')
       expect(dd!.textContent).not.toMatch(/\d/)
     }

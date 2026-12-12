@@ -1,6 +1,8 @@
 import type { VehicleRecord } from '../../lib/vehicles'
 import { vehicleTitle } from '../../lib/vehicles'
 import { vehicleAging } from '../../lib/aging'
+import { pluralize } from '../../lib/display'
+import AgingBadge from './AgingBadge'
 
 export default function VehicleIndex({
   vehicles,
@@ -31,9 +33,9 @@ export default function VehicleIndex({
                   loading="lazy"
                 />
               )}
-              <a href={`/vehicles/${v.folderName}`}>{title}</a>{' '}
-              <span data-field="days">{`${days} days`}</span>{' '}
-              <span data-field="bucket">{bucket}</span>
+              <a href={`/vehicles/${v.folderName}`}>{title}</a>{' · '}
+              <span data-field="days">{`On lot ${pluralize(days, 'day')}`}</span>{' · '}
+              <AgingBadge bucket={bucket} data-field="bucket" />
             </li>
           )
         })}

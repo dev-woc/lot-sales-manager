@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import VehiclePage, { dynamic, generateStaticParams } from '../app/vehicles/[folder]/page'
 import { GET } from '../app/vehicles/[folder]/photos/[filename]/route'
 import { vehicleAging } from '../lib/aging'
-import { displayCents } from '../lib/display'
+import { agingBucketLabel, displayDollars, displayMileage, pluralize } from '../lib/display'
 import { getAllVehicles, getVehicle } from '../lib/vehicles'
 
 const CASES = [
@@ -37,7 +37,7 @@ describe('vehicle listing page', () => {
     expect(dds).toHaveLength(9)
     for (const dd of dds) {
       expect(dd.textContent).toBe('not entered')
-      expect(['', '0', '$0.00']).not.toContain(dd.textContent)
+      expect(['', '0', '$0.00', '$0']).not.toContain(dd.textContent)
     }
     expect(
       container.querySelector('dd[data-field="holding_cost"]')?.textContent,
@@ -86,7 +86,7 @@ describe('vehicle listing page', () => {
     expect(hero.closest('section[aria-label="Photo gallery"]')).toBeNull()
   })
 
-  it.each(CASES)('%s key facts panel shows price, mileage, vin, days and bucket', async (folder) => {
+  it.each(CASES)('%s key facts panel shows price, mileage, vin and on-lot', async (folder) => {
     const { getByRole } = await renderPage(folder)
     const aside = getByRole('complementary', { name: 'Key facts' })
     const facts = [...aside.querySelectorAll('dd[data-fact]')]
@@ -94,15 +94,22 @@ describe('vehicle listing page', () => {
       'price',
       'mileage',
       'vin',
-      'days',
-      'bucket',
+      'on_lot',
     ])
     expect(aside.querySelector('dd[data-fact="price"]')?.textContent).toBe('not entered')
     expect(aside.querySelector('dd[data-fact="mileage"]')?.textContent).toBe('not entered')
     expect(aside.querySelector('dd[data-fact="vin"]')?.textContent).toBe('not entered')
     const { days, bucket } = vehicleAging(getVehicle(folder)!, new Date())
-    expect(aside.querySelector('dd[data-fact="days"]')?.textContent).toBe(`${days} days`)
-    expect(aside.querySelector('dd[data-fact="bucket"]')?.textContent).toBe(bucket)
+    expect(aside.querySelector('[data-fact="days"]')?.textContent).toBe(pluralize(days, 'day'))
+    const badge = aside.querySelector('[data-fact="bucket"]')!
+    expect(badge.textContent).toBe(agingBucketLabel(bucket))
+    expect(badge.classList.contains('aging-badge')).toBe(true)
+    expect(aside.querySelector('dd[data-fact="on_lot"]')?.textContent).toBe(
+      `${pluralize(days, 'day')} (${agingBucketLabel(bucket)})`,
+    )
+    for (const dd of facts.slice(0, 3)) {
+      expect(['', '0', '$0.00', '$0']).not.toContain(dd.textContent)
+    }
     // Facts must not reuse data-field (other tests count exactly 9 of those).
     expect(aside.querySelectorAll('[data-field]')).toHaveLength(0)
   })
@@ -163,13 +170,23 @@ describe('photo route', () => {
   })
 })
 
-describe('displayCents', () => {
+describe('displayDollars', () => {
   it.each([
     [null, 'not entered'],
     [undefined, 'not entered'],
-    [0, '$0.00'],
-    [12345, '$123.45'],
+    [0, '$0'],
+    [12345, '$123'],
   ])('%s -> %s', (input, out) => {
-    expect(displayCents(input)).toBe(out)
+    expect(displayDollars(input)).toBe(out)
+  })
+})
+
+describe('displayMileage', () => {
+  it.each([
+    [null, 'not entered'],
+    [undefined, 'not entered'],
+    [123456, '123,456 mi'],
+  ])('%s -> %s', (input, out) => {
+    expect(displayMileage(input)).toBe(out)
   })
 })
