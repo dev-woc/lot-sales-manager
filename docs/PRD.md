@@ -179,6 +179,7 @@ deviate:
    — DONE (app/vehicles/[folder]/page.tsx, reads seed data via scripts/lib/manifest.mjs; Neon wiring deferred until provisioned)
 4. Listings index + basic aging calculation: list all 9 units, compute
    days-in-inventory and aging bucket from a seed/created date.
+   — DONE (app/vehicles/page.tsx + lib/aging.ts; intake date is a shared placeholder 2026-12-08 for all 9 units until Jordan supplies per-unit dates)
 5. Cost/margin fields + "not entered" handling: all-in cost inputs,
    front gross calc, correct empty-state rendering.
 6. Status report generator: a script/endpoint that produces the
