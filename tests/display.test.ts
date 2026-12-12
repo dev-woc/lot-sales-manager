@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import type { AgingBucket } from '../lib/aging'
+import { agingBucket, type AgingBucket } from '../lib/aging'
 import {
+  type AgingTone,
   NOT_ENTERED,
   agingBucketLabel,
   agingBucketTone,
@@ -139,6 +140,10 @@ describe('displayMileage', () => {
     expect(displayMileage(undefined)).toBe('not entered')
   })
 
+  it('renders NaN as "not entered"', () => {
+    expect(displayMileage(NaN)).toBe('not entered')
+  })
+
   it.each([NaN, Infinity, -Infinity])(
     'renders the non-finite value %s as "not entered"',
     (bad) => {
@@ -156,6 +161,18 @@ describe('displayDollars', () => {
 
   it('renders a negative amount as a negative whole-dollar figure', () => {
     expect(displayDollars(-50000)).toBe('-$500')
+    expect(displayDollars(-1299500)).toBe('-$12,995')
+  })
+
+  it('puts an ASCII minus before the "$": no parentheses, no Unicode minus', () => {
+    const rendered = displayDollars(-50000)
+    expect(rendered.startsWith('-$')).toBe(true)
+    expect(rendered).not.toMatch(/[()−]/)
+    expect(rendered).not.toContain('$-')
+  })
+
+  it('renders NaN as "not entered"', () => {
+    expect(displayDollars(NaN)).toBe('not entered')
   })
 
   it('renders a real 0 as "$0", never as "not entered"', () => {
@@ -203,6 +220,11 @@ describe('pluralize', () => {
     expect(pluralize(1500, 'day')).toBe('1,500 days')
   })
 
+  it('renders null and NaN as "not entered"', () => {
+    expect(pluralize(null, 'day')).toBe('not entered')
+    expect(pluralize(NaN, 'day')).toBe('not entered')
+  })
+
   it('uses the singular for -1', () => {
     expect(pluralize(-1, 'day')).toBe('-1 day')
     expect(pluralize(-2, 'day')).toBe('-2 days')
@@ -227,7 +249,7 @@ describe('pluralize', () => {
 })
 
 describe('agingBucketLabel / agingBucketTone', () => {
-  const cases: Array<[AgingBucket, string, string]> = [
+  const cases: Array<[AgingBucket, string, AgingTone]> = [
     ['0-30', '0-30 days', 'fresh'],
     ['31-45', '31-45 days', 'amber'],
     ['46-60', '46-60 days', 'orange'],
@@ -237,6 +259,11 @@ describe('agingBucketLabel / agingBucketTone', () => {
   it.each(cases)('bucket %s is labelled "%s" with tone %s', (bucket, label, tone) => {
     expect(agingBucketLabel(bucket)).toBe(label)
     expect(agingBucketTone(bucket)).toBe(tone)
+  })
+
+  it('covers every bucket agingBucket() can produce', () => {
+    const produced = new Set([0, 30, 31, 45, 46, 60, 61, 365].map(agingBucket))
+    expect([...produced].sort()).toEqual(cases.map(([b]) => b).sort())
   })
 })
 
