@@ -186,6 +186,7 @@ deviate:
 6. Status report generator: a script/endpoint that produces the
    #lot-sales-manager status format (blocking decisions, aging,
    pipeline, next three actions).
+   — DONE (lib/status-report.ts + GET /api/status, text/plain; blocking decisions sourced from PRD §2/§3/§4 open TBDs)
 7. Deploy: Vercel + Neon production deploy, live URL, smoke-tested.
 
 ## 10. Success criteria for v1
