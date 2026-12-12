@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import VehicleIndex from '../app/vehicles/VehicleIndex'
 import VehiclesIndexPage from '../app/vehicles/page'
 import { getAllVehicles, vehicleTitle } from '../lib/vehicles'
+import { formatDays } from '../lib/aging'
 
 afterEach(() => {
   cleanup()
@@ -140,6 +141,62 @@ describe('VehicleIndex card grid (WAY-157)', () => {
     }
   })
 
+  it('badge " days" suffix sits inside .aging-badge but outside the bucket span', () => {
+    const { container } = render(<VehicleIndex vehicles={getAllVehicles()} asOf={asOf} />)
+    for (const li of items(container)) {
+      const badge = li.querySelector('.aging-badge')!
+      const bucket = badge.querySelector('[data-field="bucket"]')!
+      expect(bucket.textContent).toBe('0-30')
+      const after = bucket.nextSibling
+      expect(after?.nodeType).toBe(3)
+      expect(after?.textContent).toBe(' days')
+      expect(badge.textContent).toBe('0-30 days')
+    }
+  })
+
+  it('renders an empty-photo placeholder inside the link without crashing', () => {
+    const [base, ...rest] = getAllVehicles()
+    const noPhotos = { ...base, photos: [] }
+    const { container } = render(
+      <VehicleIndex vehicles={[noPhotos, ...rest]} asOf={asOf} />,
+    )
+    const lis = items(container)
+    expect(lis).toHaveLength(9)
+    const li = lis[0]
+    const a = li.querySelector('a.vehicle-card-link')!
+    expect(li.querySelectorAll('a')).toHaveLength(1)
+    expect(li.querySelector('img')).toBeNull()
+    const placeholder = li.querySelector('.vehicle-thumb--empty')
+    expect(placeholder).not.toBeNull()
+    expect(placeholder?.classList.contains('vehicle-thumb')).toBe(true)
+    expect(a.contains(placeholder)).toBe(true)
+    expect(li.querySelector('[data-field="title"]')?.textContent).toBe(vehicleTitle(base))
+    expect(li.querySelector('.vehicle-card-days')?.textContent).toBe('On lot: 3 days')
+    // Other cards are unaffected.
+    for (const other of lis.slice(1)) {
+      expect(other.querySelector('img')).not.toBeNull()
+      expect(other.querySelector('.vehicle-thumb--empty')).toBeNull()
+    }
+  })
+
+  it('uses the lowest-position photo even when photos are out of order', () => {
+    const base = getAllVehicles()[0]
+    const shuffled = {
+      ...base,
+      photos: [
+        { filename: '03.jpg', bytes: 3, position: 3 },
+        { filename: '02.jpg', bytes: 2, position: 2 },
+        { filename: '01.jpg', bytes: 1, position: 1 },
+      ],
+    }
+    const { container } = render(<VehicleIndex vehicles={[shuffled]} asOf={asOf} />)
+    expect(container.querySelector('img')?.getAttribute('src')).toBe(
+      `/vehicles/${base.folderName}/photos/01.jpg`,
+    )
+    // Input array must not be mutated by sorting.
+    expect(shuffled.photos.map((p) => p.position)).toEqual([3, 2, 1])
+  })
+
   it('renders a labelled grid of cards inside main.inventory', () => {
     const { container } = render(<VehicleIndex vehicles={getAllVehicles()} asOf={asOf} />)
     expect(container.querySelector('ul.vehicle-grid[aria-label="Vehicles"]')).not.toBeNull()
@@ -149,6 +206,17 @@ describe('VehicleIndex card grid (WAY-157)', () => {
       expect(li.classList.contains('vehicle-card')).toBe(true)
     }
     expect(container.querySelector('main.inventory')).not.toBeNull()
+  })
+})
+
+describe('formatDays', () => {
+  it.each([
+    [0, '0 days'],
+    [1, '1 day'],
+    [2, '2 days'],
+    [45, '45 days'],
+  ])('formatDays(%i) -> %s', (n, expected) => {
+    expect(formatDays(n)).toBe(expected)
   })
 })
 
