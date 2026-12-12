@@ -69,7 +69,23 @@ const sql = neon(connectionString)
 
 for (const migration of migrations) {
   console.log(`Applying ${migration.name} ...`)
-  await sql.query(migration.sql)
+  // The Neon HTTP driver refuses multi-statement strings in one prepared
+  // statement, so split on statement-terminating semicolons and run each
+  // individually. These migration files contain no semicolons inside
+  // string literals, so a naive split is safe here.
+  const withoutComments = migration.sql
+    .split('\n')
+    .map((line) => line.replace(/--.*$/, ''))
+    .join('\n')
+
+  const statements = withoutComments
+    .split(';')
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0)
+
+  for (const statement of statements) {
+    await sql.query(statement)
+  }
   console.log(`  ok: ${migration.name}`)
 }
 
