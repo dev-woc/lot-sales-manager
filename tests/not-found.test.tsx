@@ -1,0 +1,19 @@
+import { render } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
+import NotFound, { metadata } from '../app/not-found'
+import VehicleNotFound from '../app/vehicles/[folder]/not-found'
+
+describe('not-found pages', () => {
+  it.each([
+    ['root', NotFound, 'Page not found'],
+    ['vehicle', VehicleNotFound, 'Vehicle not found'],
+  ] as const)('%s not-found has h1 and link to /vehicles', (_name, Component, heading) => {
+    const { container } = render(<Component />)
+    expect(container.querySelector('main h1')?.textContent).toBe(heading)
+    expect(container.querySelector('a[href="/vehicles"]')).not.toBeNull()
+  })
+
+  it('root not-found title contains "Not found"', () => {
+    expect(String(metadata.title)).toContain('Not found')
+  })
+})
