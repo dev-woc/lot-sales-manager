@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { render, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import VehiclePage, { dynamic, generateStaticParams } from '../app/vehicles/[folder]/page'
 import { GET } from '../app/vehicles/[folder]/photos/[filename]/route'
 import { vehicleAging } from '../lib/aging'
@@ -143,6 +143,35 @@ describe('vehicle listing page', () => {
       getAllVehicles().map((v) => v.folderName).sort(),
     )
     expect(params).toHaveLength(9)
+  })
+})
+
+// WAY-161: pin "now" so the detail page's on-lot fact is checked against exact
+// strings and tone classes, not just against the same helpers the page uses.
+// 2026-12-08 is the shared placeholder intake date.
+describe('vehicle page on-lot fact (pinned clock)', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it.each([
+    [Date.UTC(2026, 11, 9), '1 day', '0-30 days', 'fresh'],
+    [Date.UTC(2026, 11, 11), '3 days', '0-30 days', 'fresh'],
+    [Date.UTC(2027, 0, 22), '45 days', '31-45 days', 'amber'],
+    [Date.UTC(2027, 0, 23), '46 days', '46-60 days', 'orange'],
+    [Date.UTC(2027, 1, 7), '61 days', '60+ days', 'red'],
+  ])('now=%s shows "%s (%s)" with the %s tone', async (now, days, label, tone) => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(now))
+    const { getByRole, unmount } = await renderPage('2005-hyundai-santa-fe')
+    const aside = getByRole('complementary', { name: 'Key facts' })
+    expect(aside.querySelector('[data-fact="days"]')?.textContent).toBe(days)
+    const badge = aside.querySelector('[data-fact="bucket"]')!
+    expect(badge.textContent).toBe(label)
+    expect(badge.classList.contains(`aging-badge--${tone}`)).toBe(true)
+    expect(badge.getAttribute('data-tone')).toBe(tone)
+    expect(aside.querySelector('dd[data-fact="on_lot"]')?.textContent).toBe(`${days} (${label})`)
+    unmount()
   })
 })
 
