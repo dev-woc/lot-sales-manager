@@ -1,6 +1,6 @@
 import type { VehicleRecord } from '../../lib/vehicles'
 import { vehicleTitle } from '../../lib/vehicles'
-import { vehicleAging } from '../../lib/aging'
+import { formatDays, vehicleAging } from '../../lib/aging'
 
 export default function VehicleIndex({
   vehicles,
@@ -10,30 +10,42 @@ export default function VehicleIndex({
   asOf: Date
 }) {
   return (
-    <main>
+    <main className="inventory">
       <h1>Inventory</h1>
       <p className="muted">
         Days are counted from a shared placeholder intake date (2026-12-08)
         until real per-unit dates are entered.
       </p>
-      <ul aria-label="Vehicles">
+      <ul className="vehicle-grid" aria-label="Vehicles">
         {vehicles.map((v) => {
           const title = vehicleTitle(v)
           const { days, bucket } = vehicleAging(v, asOf)
           const first = [...v.photos].sort((a, b) => a.position - b.position)[0]
           return (
-            <li key={v.folderName} data-folder={v.folderName}>
-              {first && (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={`/vehicles/${v.folderName}/photos/${first.filename}`}
-                  alt={`${title} thumbnail`}
-                  loading="lazy"
-                />
-              )}
-              <a href={`/vehicles/${v.folderName}`}>{title}</a>{' '}
-              <span data-field="days">{`${days} days`}</span>{' '}
-              <span data-field="bucket">{bucket}</span>
+            <li key={v.folderName} className="vehicle-card" data-folder={v.folderName}>
+              <a className="vehicle-card-link" href={`/vehicles/${v.folderName}`}>
+                {first ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    className="vehicle-thumb"
+                    src={`/vehicles/${v.folderName}/photos/${first.filename}`}
+                    alt={`${title} thumbnail`}
+                    width={400}
+                    height={300}
+                    loading="lazy"
+                    decoding="async"
+                  />
+                ) : (
+                  <span className="vehicle-thumb vehicle-thumb--empty" aria-hidden="true" />
+                )}
+                <span className="vehicle-card-title">{title}</span>
+                <span className="vehicle-card-meta">
+                  <span data-field="days">{formatDays(days)}</span>
+                  <span className="aging-badge" data-field="bucket" data-bucket={bucket}>
+                    {bucket}
+                  </span>
+                </span>
+              </a>
             </li>
           )
         })}
