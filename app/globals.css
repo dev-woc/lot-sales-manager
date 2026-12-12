@@ -80,10 +80,29 @@ a {
   color: inherit;
 }
 
+/* Explicit column breakpoints (not auto-fill) so the tile width is a simple
+   function of the viewport and GALLERY_SIZES in app/vehicles/[folder]/page.tsx
+   can track it exactly. Keep the two in sync (WAY-158):
+     < 448px:   1 column  = 100vw - 3rem            (<= 399px)
+     448-639px: 2 columns = (100vw - 3.5rem) / 2    (~196-292px)
+     >= 640px:  3 columns = (min(100vw - 3rem, 48rem) - 1rem) / 3  (~192-251px)
+   Each range keeps the chosen srcset candidate (300/400/800w) <= 2x the tile. */
 .gallery {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.5rem;
+}
+
+@media (min-width: 448px) {
+  .gallery {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 640px) {
+  .gallery {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 .gallery a {

@@ -67,8 +67,10 @@ describe('VehicleIndex thumbnails', () => {
       expect(srcset).toBe(`${base}?w=200 200w, ${base}?w=400 400w`)
       for (const candidate of srcset.split(',')) {
         const url = candidate.trim().split(/\s+/)[0]
-        expect(url).toMatch(/\?w=(200|400)$/)
+        expect(url).toMatch(/\?w=(200|300|400|800)$/)
       }
+      expect(img.getAttribute('src')).toMatch(/\?w=(200|300|400|800)$/)
+      expect(`${img.getAttribute('src')} ${srcset}`).not.toContain('1600')
       expect(img.getAttribute('sizes')).toBe('160px')
       expect(img.getAttribute('width')).toBe('160')
       expect(img.getAttribute('height')).toBe('120')

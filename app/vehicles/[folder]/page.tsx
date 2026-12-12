@@ -6,14 +6,21 @@ import { allInCostCents, frontGrossCents } from '../../../lib/margin'
 
 type Params = { folder: string }
 
-// Rendered tile width of `.gallery` (auto-fill minmax(12rem,1fr), gap .5rem,
-// inside `main` max-width 48rem with 1.5rem side padding):
-//   < 440px viewport: 1 column  = 100vw - 3rem
-//   440-639px:        2 columns <= ~292px (50vw is a safe upper bound)
-//   >= 640px:         3 columns <= ~236px (main caps at 48rem)
-// Keeping this accurate keeps naturalWidth <= 2x clientWidth (WAY-158).
+// Rendered tile width of `.gallery` (see app/globals.css; gap .5rem, inside
+// `main`: content-box max-width 48rem + 1.5rem side padding, so the content
+// box is min(100vw - 3rem, 48rem) and caps at viewport 816px):
+//   < 448px:   1 column  = 100vw - 3rem               -> 300w/400w
+//   448-639px: 2 columns = (100vw - 3.5rem) / 2        -> 300w (196-292px)
+//   640-815px: 3 columns = (100vw - 4rem) / 3          -> 300w (192-251px)
+//   >= 816px:  3 columns = (48rem - 1rem) / 3 = 251px  -> 300w
+// At DPR 1 the browser picks the smallest candidate >= this width. The 1-column
+// switch at 448px keeps tiles <= 400px, so 800w is only ever chosen at DPR >= 2
+// and the picked candidate stays <= 2x the rendered width (WAY-158).
 const GALLERY_SIZES =
-  '(max-width: 439px) calc(100vw - 3rem), (max-width: 639px) 50vw, 240px'
+  '(max-width: 447px) calc(100vw - 3rem), ' +
+  '(max-width: 639px) calc((100vw - 3.5rem) / 2), ' +
+  '(max-width: 815px) calc((100vw - 4rem) / 3), ' +
+  '251px'
 
 export function generateStaticParams(): Params[] {
   return getAllVehicles().map((v) => ({ folder: v.folderName }))
@@ -71,8 +78,10 @@ export default async function VehiclePage({
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
+                  // src is only the no-srcset fallback; 400 covers the
+                  // widest (1-column, <= 399px) tile without upscaling.
                   src={`${url}?w=400`}
-                  srcSet={`${url}?w=400 400w, ${url}?w=800 800w`}
+                  srcSet={`${url}?w=300 300w, ${url}?w=400 400w, ${url}?w=800 800w`}
                   sizes={GALLERY_SIZES}
                   width={300}
                   height={400}

@@ -7,6 +7,13 @@ import { GET } from '../app/vehicles/[folder]/photos/[filename]/route'
 import { displayCents } from '../lib/display'
 import { getAllVehicles, getVehicle } from '../lib/vehicles'
 
+// Must track the .gallery column breakpoints in app/globals.css (WAY-158).
+const GALLERY_SIZES_EXPECTED =
+  '(max-width: 447px) calc(100vw - 3rem), ' +
+  '(max-width: 639px) calc((100vw - 3.5rem) / 2), ' +
+  '(max-width: 815px) calc((100vw - 4rem) / 3), ' +
+  '251px'
+
 const CASES = [
   ['2013-honda-pilot-ex-l', '2013 Honda Pilot EX-L', 10],
   ['2008-mercedes-benz-clk350-coupe', '2008 Mercedes-Benz CLK350 Coupe', 4],
@@ -38,12 +45,17 @@ describe('vehicle listing page', () => {
       const nn = String(i + 1).padStart(2, '0')
       const base = `/vehicles/${folder}/photos/${nn}.jpg`
       const srcset = img.getAttribute('srcset') ?? ''
-      expect(srcset).toBe(`${base}?w=400 400w, ${base}?w=800 800w`)
+      expect(srcset).toBe(
+        `${base}?w=300 300w, ${base}?w=400 400w, ${base}?w=800 800w`,
+      )
       for (const candidate of srcset.split(',')) {
         const url = candidate.trim().split(/\s+/)[0]
-        expect(url).toMatch(/\?w=(400|800)$/)
+        expect(url).toMatch(/\?w=(200|300|400|800)$/)
       }
-      expect(img.getAttribute('sizes')).toBeTruthy()
+      expect(img.getAttribute('src')).toMatch(/\?w=(200|300|400|800)$/)
+      expect(img.getAttribute('src')).not.toContain('1600')
+      expect(srcset).not.toContain('1600')
+      expect(img.getAttribute('sizes')).toBe(GALLERY_SIZES_EXPECTED)
       expect(img.getAttribute('decoding')).toBe('async')
       expect(img.getAttribute('alt')).toBe(`${title} photo ${i + 1} of ${n}`)
       if (i === 0) {
@@ -77,6 +89,21 @@ describe('vehicle listing page', () => {
     expect(text).not.toMatch(/\$\s?\d/)
     expect(text).not.toContain('null')
     expect(text).not.toContain('undefined')
+  })
+
+  it.each(CASES)('%s no <img> requests the original or 1600px', async (folder) => {
+    const { container } = await renderPage(folder)
+    const imgs = [...container.querySelectorAll('img')]
+    expect(imgs.length).toBeGreaterThan(0)
+    for (const img of imgs) {
+      const urls = [
+        img.getAttribute('src') ?? '',
+        ...(img.getAttribute('srcset') ?? '')
+          .split(',')
+          .map((c) => c.trim().split(/\s+/)[0]),
+      ]
+      for (const url of urls) expect(url).toMatch(/\?w=(200|300|400|800)$/)
+    }
   })
 
   it.each(CASES)('%s images exist on disk', async (folder) => {

@@ -1,7 +1,13 @@
 #!/usr/bin/env node
-// WAY-158: measure image transfer for /vehicles and one detail page at a
-// 375px mobile viewport, and check that no rendered <img> is over-fetched
-// (naturalWidth > 2x clientWidth at DPR 1).
+// WAY-158 acceptance measurement.
+//
+// 1. Byte budget: total image bytes on the initial load of /vehicles (< 2 MB)
+//    and a detail page (< 3 MB) at a 375px mobile viewport, DPR 1.
+// 2. Over-fetch sweep: at every width in RATIO_VIEWPORTS (DPR 1, page scrolled
+//    so every lazy image loads) no rendered <img> may have
+//    naturalWidth > 2x clientWidth, and no <img> may request the original
+//    (no `w`) or a width above 800. The full-size view is a link (<a href
+//    "?w=1600">), never an <img>, so it is not fetched here.
 //
 // Usage:
 //   npm run build && npm start         # in another shell
@@ -22,6 +28,9 @@ const PAGES = [
   { path: '/vehicles/2013-honda-pilot-ex-l', maxBytes: 3 * MB },
 ]
 const MAX_RATIO = 2
+// Viewport widths for the naturalWidth/clientWidth sweep (DPR 1).
+const RATIO_VIEWPORTS = [375, 439, 440, 500, 639, 640, 700, 768, 1024, 1280]
+const MAX_IMG_W = 800
 
 // Resolve playwright from the project, or from an `npx -p playwright` temp
 // install (which only exposes itself via a node_modules/.bin entry on PATH;
@@ -44,6 +53,52 @@ async function loadPlaywright() {
   return null
 }
 
+// Returns { src, naturalWidth, clientWidth } for every loaded, visible <img>.
+// With `w` srcset descriptors, el.naturalWidth is density-corrected
+// (pixel width / (w / sizes)), which would hide over-fetching. Re-decode
+// currentSrc in a plain Image (density 1, served from cache) to get the
+// true pixel width of the bytes that were downloaded.
+function measureRendered(page) {
+  return page.$$eval('img', (els) =>
+    Promise.all(
+      els
+        .filter((el) => el.complete && el.naturalWidth > 0 && el.clientWidth > 0)
+        .map(async (el) => {
+          const src = el.currentSrc || el.src
+          const probe = new Image()
+          probe.src = src
+          await probe.decode().catch(() => {})
+          return {
+            src,
+            naturalWidth: probe.naturalWidth || el.naturalWidth,
+            clientWidth: el.clientWidth,
+          }
+        }),
+    ),
+  )
+}
+
+// Scroll to the bottom in viewport-sized steps so lazy images start loading,
+// then wait for the network and for every <img> to finish decoding.
+async function scrollThrough(page) {
+  await page.evaluate(async () => {
+    const step = Math.max(200, window.innerHeight - 100)
+    for (let y = 0; y < document.documentElement.scrollHeight; y += step) {
+      window.scrollTo(0, y)
+      await new Promise((r) => setTimeout(r, 100))
+    }
+    window.scrollTo(0, document.documentElement.scrollHeight)
+  })
+  await page.waitForLoadState('networkidle')
+  await page.evaluate(() =>
+    Promise.all(
+      [...document.images].map((img) =>
+        img.complete ? null : img.decode().catch(() => {}),
+      ),
+    ),
+  )
+}
+
 const pw = await loadPlaywright()
 const chromium = pw?.chromium ?? pw?.default?.chromium
 if (!chromium) {
@@ -56,11 +111,13 @@ if (!chromium) {
 }
 
 const fmt = (n) => `${(n / MB).toFixed(2)} MB (${n} bytes)`
+const short = (url) => url.replace(BASE, '')
 
 // Headless by default -- never headed, never page.pause().
-const browser = await chromium.launch()
+const browser = await chromium.launch({ headless: true })
 let failed = false
 try {
+  // --- 1. Byte budget at 375px, initial load -------------------------------
   for (const { path, maxBytes } of PAGES) {
     const context = await browser.newContext({
       viewport: VIEWPORT,
@@ -87,36 +144,15 @@ try {
     }
     const images = await Promise.all(pending)
     const total = images.reduce((s, i) => s + i.bytes, 0)
-
-    // With `w` srcset descriptors, el.naturalWidth is density-corrected
-    // (pixel width / (w / sizes)), which would hide over-fetching. Re-decode
-    // currentSrc in a plain Image (density 1, served from cache) to get the
-    // true pixel width of the bytes that were downloaded.
-    const rendered = await page.$$eval('img', (els) =>
-      Promise.all(
-        els
-          .filter((el) => el.complete && el.naturalWidth > 0 && el.clientWidth > 0)
-          .map(async (el) => {
-            const src = el.currentSrc || el.src
-            const probe = new Image()
-            probe.src = src
-            await probe.decode().catch(() => {})
-            return {
-              src,
-              naturalWidth: probe.naturalWidth || el.naturalWidth,
-              clientWidth: el.clientWidth,
-            }
-          }),
-      ),
-    )
+    const rendered = await measureRendered(page)
 
     const overBytes = total >= maxBytes
-    console.log(`\n${path}`)
+    console.log(`\n${path} @ ${VIEWPORT.width}px (initial load)`)
     console.log(
       `  image bytes: ${fmt(total)} across ${images.length} responses ` +
         `(limit < ${fmt(maxBytes)}) ${overBytes ? 'FAIL' : 'ok'}`,
     )
-    for (const i of images) console.log(`    ${i.bytes}\t${i.url.replace(BASE, '')}`)
+    for (const i of images) console.log(`    ${i.bytes}\t${short(i.url)}`)
     if (overBytes) failed = true
 
     console.log(`  rendered imgs (naturalWidth / clientWidth, limit ${MAX_RATIO}x):`)
@@ -126,11 +162,71 @@ try {
       if (bad) failed = true
       console.log(
         `    ${bad ? 'FAIL' : 'ok  '} ${r.naturalWidth}/${r.clientWidth} = ` +
-          `${ratio.toFixed(2)}x  ${r.src.replace(BASE, '')}`,
+          `${ratio.toFixed(2)}x  ${short(r.src)}`,
       )
     }
     await context.close()
   }
+
+  // --- 2. Over-fetch sweep across viewport widths ---------------------------
+  console.log(`\nnaturalWidth/clientWidth sweep (DPR 1, all images loaded, limit ${MAX_RATIO}x):`)
+  let worstOverall = 0
+  for (const width of RATIO_VIEWPORTS) {
+    for (const { path } of PAGES) {
+      const context = await browser.newContext({
+        viewport: { width, height: 800 },
+        deviceScaleFactor: 1,
+      })
+      const page = await context.newPage()
+      const requested = []
+      page.on('request', (req) => {
+        if (req.resourceType() === 'image') requested.push(req.url())
+      })
+      const res = await page.goto(BASE + path, { waitUntil: 'networkidle' })
+      if (!res || !res.ok()) {
+        console.log(`  FAIL ${width}px ${path}: HTTP ${res?.status() ?? 'no response'}`)
+        failed = true
+        await context.close()
+        continue
+      }
+      await scrollThrough(page)
+      const rendered = await measureRendered(page)
+      const imgCount = await page.$$eval('img', (els) => els.length)
+
+      const problems = []
+      if (rendered.length !== imgCount) {
+        problems.push(`${imgCount - rendered.length} of ${imgCount} <img> did not load`)
+      }
+      let worst = { ratio: 0, src: '-', nw: 0, cw: 0 }
+      for (const r of rendered) {
+        const ratio = r.naturalWidth / r.clientWidth
+        if (ratio > worst.ratio) {
+          worst = { ratio, src: r.src, nw: r.naturalWidth, cw: r.clientWidth }
+        }
+        if (ratio > MAX_RATIO) {
+          problems.push(
+            `${r.naturalWidth}/${r.clientWidth} = ${ratio.toFixed(2)}x ${short(r.src)}`,
+          )
+        }
+      }
+      for (const url of new Set(requested)) {
+        const w = new URL(url).searchParams.get('w')
+        if (w === null || Number(w) > MAX_IMG_W) {
+          problems.push(`<img> requested w=${w ?? '(none)'}: ${short(url)}`)
+        }
+      }
+      if (problems.length) failed = true
+      worstOverall = Math.max(worstOverall, worst.ratio)
+      console.log(
+        `  ${problems.length ? 'FAIL' : 'ok  '} ${String(width).padStart(4)}px ` +
+          `${path}: ${rendered.length}/${imgCount} imgs, worst ` +
+          `${worst.nw}/${worst.cw} = ${worst.ratio.toFixed(2)}x ${short(worst.src)}`,
+      )
+      for (const p of problems) console.log(`         ${p}`)
+      await context.close()
+    }
+  }
+  console.log(`  worst ratio overall: ${worstOverall.toFixed(2)}x`)
 } finally {
   await browser.close()
 }
