@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import VehicleIndex from '../app/vehicles/VehicleIndex'
 import VehiclesIndexPage from '../app/vehicles/page'
 import { getAllVehicles, vehicleTitle } from '../lib/vehicles'
+import { formatDays } from '../lib/aging'
 
 afterEach(() => {
   cleanup()
@@ -27,9 +28,8 @@ describe('VehicleIndex', () => {
       expect(li.textContent).toContain(vehicleTitle(v))
       expect(li.querySelector('a')?.getAttribute('href')).toBe(`/vehicles/${v.folderName}`)
       const src = li.querySelector('img')?.getAttribute('src') ?? ''
-      expect(src).toBe(`/vehicles/${v.folderName}/photos/01.jpg?w=200`)
-      const filename = src.split('?')[0].split('/').pop()!
-      expect(existsSync(join(process.cwd(), 'data-2026-12-08', v.folderName, filename))).toBe(true)
+      expect(src).toBe(`/vehicles/${v.folderName}/photos/01.jpg`)
+      expect(existsSync(join(process.cwd(), 'data-2026-12-08', v.folderName, '01.jpg'))).toBe(true)
       expect(li.querySelector('[data-field="days"]')?.textContent).toBe('3 days')
       expect(li.querySelector('[data-field="bucket"]')?.textContent).toBe('0-30')
     })
@@ -53,37 +53,170 @@ describe('VehicleIndex', () => {
   })
 })
 
-describe('VehicleIndex thumbnails', () => {
-  it('request small derivatives with explicit dimensions', () => {
+// WAY-157: responsive card grid contract.
+describe('VehicleIndex card grid (WAY-157)', () => {
+  const asOf = new Date(Date.UTC(2026, 11, 11))
+
+  it('each card is a single link wrapping the thumbnail and title', () => {
     const vehicles = getAllVehicles()
-    const { container } = render(
-      <VehicleIndex vehicles={vehicles} asOf={new Date(Date.UTC(2026, 11, 11))} />,
-    )
-    const imgs = [...container.querySelectorAll('li[data-folder] img')]
-    expect(imgs).toHaveLength(9)
-    imgs.forEach((img, i) => {
-      const base = `/vehicles/${vehicles[i].folderName}/photos/01.jpg`
-      const srcset = img.getAttribute('srcset') ?? ''
-      expect(srcset).toBe(`${base}?w=200 200w, ${base}?w=400 400w`)
-      for (const candidate of srcset.split(',')) {
-        const url = candidate.trim().split(/\s+/)[0]
-        expect(url).toMatch(/\?w=(200|300|400|800)$/)
-      }
-      expect(img.getAttribute('src')).toMatch(/\?w=(200|300|400|800)$/)
-      expect(`${img.getAttribute('src')} ${srcset}`).not.toContain('1600')
-      expect(img.getAttribute('sizes')).toBe('160px')
-      expect(img.getAttribute('width')).toBe('160')
-      expect(img.getAttribute('height')).toBe('120')
-      expect(img.getAttribute('decoding')).toBe('async')
-      expect(img.classList.contains('thumb')).toBe(true)
-      if (i === 0) {
-        expect(img.getAttribute('fetchpriority')).toBe('high')
-        expect(img.hasAttribute('loading')).toBe(false)
-      } else {
-        expect(img.getAttribute('loading')).toBe('lazy')
-        expect(img.hasAttribute('fetchpriority')).toBe(false)
-      }
+    const { container } = render(<VehicleIndex vehicles={vehicles} asOf={asOf} />)
+    const lis = items(container)
+    expect(lis).toHaveLength(9)
+    vehicles.forEach((v, i) => {
+      const li = lis[i]
+      const anchors = li.querySelectorAll('a')
+      expect(anchors).toHaveLength(1)
+      const a = anchors[0]
+      expect(a.getAttribute('href')).toBe(`/vehicles/${v.folderName}`)
+      expect(a.classList.contains('vehicle-card-link')).toBe(true)
+
+      const imgs = li.querySelectorAll('img')
+      expect(imgs).toHaveLength(1)
+      expect(imgs[0].closest('a')).toBe(a)
+
+      const title = li.querySelector('[data-field="title"]')
+      expect(title).not.toBeNull()
+      expect(a.contains(title)).toBe(true)
+      expect(title?.textContent).toBe(vehicleTitle(v))
+
+      const days = li.querySelector('[data-field="days"]')
+      const bucket = li.querySelector('[data-field="bucket"]')
+      expect(days).not.toBeNull()
+      expect(bucket).not.toBeNull()
+      expect(a.contains(days)).toBe(true)
+      expect(a.contains(bucket)).toBe(true)
+
+      expect(
+        [...li.childNodes].every(
+          (n) => n === a || (n.nodeType === 3 && !n.textContent?.trim()),
+        ),
+      ).toBe(true)
     })
+  })
+
+  it('thumbnail has explicit width/height attributes and lazy loading', () => {
+    const vehicles = getAllVehicles()
+    const { container } = render(<VehicleIndex vehicles={vehicles} asOf={asOf} />)
+    const lis = items(container)
+    expect(lis).toHaveLength(9)
+    vehicles.forEach((v, i) => {
+      const img = lis[i].querySelector('img')
+      expect(img).not.toBeNull()
+      expect(img?.getAttribute('width')).toBe('400')
+      expect(img?.getAttribute('height')).toBe('300')
+      expect(img?.getAttribute('loading')).toBe('lazy')
+      expect(img?.classList.contains('vehicle-thumb')).toBe(true)
+      expect(img?.getAttribute('alt')).toBe(`${vehicleTitle(v)} thumbnail`)
+    })
+  })
+
+  it('shows labelled meta and an aging badge', () => {
+    const { container } = render(<VehicleIndex vehicles={getAllVehicles()} asOf={asOf} />)
+    const lis = items(container)
+    expect(lis).toHaveLength(9)
+    for (const li of lis) {
+      expect(li.querySelector('.vehicle-card-days')?.textContent).toBe('On lot: 3 days')
+      const badge = li.querySelector('.aging-badge')
+      expect(badge?.textContent).toBe('0-30 days')
+      expect(badge?.getAttribute('data-bucket')).toBe('0-30')
+    }
+  })
+
+  it.each([
+    [Date.UTC(2026, 11, 8), '0 days'],
+    [Date.UTC(2026, 11, 9), '1 day'],
+    [Date.UTC(2026, 11, 10), '2 days'],
+    [Date.UTC(2026, 11, 11), '3 days'],
+  ])('pluralizes days label at %s as %s', (ts, expected) => {
+    const { container } = render(
+      <VehicleIndex vehicles={getAllVehicles()} asOf={new Date(ts)} />,
+    )
+    const lis = items(container)
+    expect(lis).toHaveLength(9)
+    for (const li of lis) {
+      expect(li.querySelector('[data-field="days"]')?.textContent).toBe(expected)
+    }
+    if (expected === '1 day') {
+      expect(container.textContent ?? '').not.toContain('1 days')
+    }
+  })
+
+  it('badge " days" suffix sits inside .aging-badge but outside the bucket span', () => {
+    const { container } = render(<VehicleIndex vehicles={getAllVehicles()} asOf={asOf} />)
+    for (const li of items(container)) {
+      const badge = li.querySelector('.aging-badge')!
+      const bucket = badge.querySelector('[data-field="bucket"]')!
+      expect(bucket.textContent).toBe('0-30')
+      const after = bucket.nextSibling
+      expect(after?.nodeType).toBe(3)
+      expect(after?.textContent).toBe(' days')
+      expect(badge.textContent).toBe('0-30 days')
+    }
+  })
+
+  it('renders an empty-photo placeholder inside the link without crashing', () => {
+    const [base, ...rest] = getAllVehicles()
+    const noPhotos = { ...base, photos: [] }
+    const { container } = render(
+      <VehicleIndex vehicles={[noPhotos, ...rest]} asOf={asOf} />,
+    )
+    const lis = items(container)
+    expect(lis).toHaveLength(9)
+    const li = lis[0]
+    const a = li.querySelector('a.vehicle-card-link')!
+    expect(li.querySelectorAll('a')).toHaveLength(1)
+    expect(li.querySelector('img')).toBeNull()
+    const placeholder = li.querySelector('.vehicle-thumb--empty')
+    expect(placeholder).not.toBeNull()
+    expect(placeholder?.classList.contains('vehicle-thumb')).toBe(true)
+    expect(a.contains(placeholder)).toBe(true)
+    expect(li.querySelector('[data-field="title"]')?.textContent).toBe(vehicleTitle(base))
+    expect(li.querySelector('.vehicle-card-days')?.textContent).toBe('On lot: 3 days')
+    // Other cards are unaffected.
+    for (const other of lis.slice(1)) {
+      expect(other.querySelector('img')).not.toBeNull()
+      expect(other.querySelector('.vehicle-thumb--empty')).toBeNull()
+    }
+  })
+
+  it('uses the lowest-position photo even when photos are out of order', () => {
+    const base = getAllVehicles()[0]
+    const shuffled = {
+      ...base,
+      photos: [
+        { filename: '03.jpg', bytes: 3, position: 3 },
+        { filename: '02.jpg', bytes: 2, position: 2 },
+        { filename: '01.jpg', bytes: 1, position: 1 },
+      ],
+    }
+    const { container } = render(<VehicleIndex vehicles={[shuffled]} asOf={asOf} />)
+    expect(container.querySelector('img')?.getAttribute('src')).toBe(
+      `/vehicles/${base.folderName}/photos/01.jpg`,
+    )
+    // Input array must not be mutated by sorting.
+    expect(shuffled.photos.map((p) => p.position)).toEqual([3, 2, 1])
+  })
+
+  it('renders a labelled grid of cards inside main.inventory', () => {
+    const { container } = render(<VehicleIndex vehicles={getAllVehicles()} asOf={asOf} />)
+    expect(container.querySelector('ul.vehicle-grid[aria-label="Vehicles"]')).not.toBeNull()
+    const lis = items(container)
+    expect(lis).toHaveLength(9)
+    for (const li of lis) {
+      expect(li.classList.contains('vehicle-card')).toBe(true)
+    }
+    expect(container.querySelector('main.inventory')).not.toBeNull()
+  })
+})
+
+describe('formatDays', () => {
+  it.each([
+    [0, '0 days'],
+    [1, '1 day'],
+    [2, '2 days'],
+    [45, '45 days'],
+  ])('formatDays(%i) -> %s', (n, expected) => {
+    expect(formatDays(n)).toBe(expected)
   })
 })
 

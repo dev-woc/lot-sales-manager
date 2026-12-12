@@ -56,3 +56,7 @@ export function vehicleAging(
   const days = daysInInventory(PLACEHOLDER_INTAKE_DATE, asOf)
   return { intakeDate: PLACEHOLDER_INTAKE_DATE, days, bucket: agingBucket(days) }
 }
+
+export function formatDays(n: number): string {
+  return n === 1 ? '1 day' : `${n} days`
+}

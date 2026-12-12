@@ -1,18 +1,12 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { render } from '@testing-library/react'
+import { render, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import VehiclePage, { generateStaticParams } from '../app/vehicles/[folder]/page'
+import VehiclePage, { dynamic, generateStaticParams } from '../app/vehicles/[folder]/page'
 import { GET } from '../app/vehicles/[folder]/photos/[filename]/route'
+import { vehicleAging } from '../lib/aging'
 import { displayCents } from '../lib/display'
 import { getAllVehicles, getVehicle } from '../lib/vehicles'
-
-// Must track the .gallery column breakpoints in app/globals.css (WAY-158).
-const GALLERY_SIZES_EXPECTED =
-  '(max-width: 447px) calc(100vw - 3rem), ' +
-  '(max-width: 639px) calc((100vw - 3.5rem) / 2), ' +
-  '(max-width: 815px) calc((100vw - 4rem) / 3), ' +
-  '251px'
 
 const CASES = [
   ['2013-honda-pilot-ex-l', '2013 Honda Pilot EX-L', 10],
@@ -32,45 +26,9 @@ describe('vehicle listing page', () => {
     expect(imgs).toHaveLength(n)
     imgs.forEach((img, i) => {
       const nn = String(i + 1).padStart(2, '0')
-      expect(img.getAttribute('src')).toBe(`/vehicles/${folder}/photos/${nn}.jpg?w=400`)
+      expect(img.getAttribute('src')).toBe(`/vehicles/${folder}/photos/${nn}.jpg`)
     })
     expect(getByText(`${n} photos`)).toBeTruthy()
-  })
-
-  it.each(CASES)('%s gallery requests resized derivatives only', async (folder, title, n) => {
-    const { container } = await renderPage(folder)
-    const imgs = [...container.querySelectorAll('section[aria-label="Photo gallery"] img')]
-    expect(imgs).toHaveLength(n)
-    imgs.forEach((img, i) => {
-      const nn = String(i + 1).padStart(2, '0')
-      const base = `/vehicles/${folder}/photos/${nn}.jpg`
-      const srcset = img.getAttribute('srcset') ?? ''
-      expect(srcset).toBe(
-        `${base}?w=300 300w, ${base}?w=400 400w, ${base}?w=800 800w`,
-      )
-      for (const candidate of srcset.split(',')) {
-        const url = candidate.trim().split(/\s+/)[0]
-        expect(url).toMatch(/\?w=(200|300|400|800)$/)
-      }
-      expect(img.getAttribute('src')).toMatch(/\?w=(200|300|400|800)$/)
-      expect(img.getAttribute('src')).not.toContain('1600')
-      expect(srcset).not.toContain('1600')
-      expect(img.getAttribute('sizes')).toBe(GALLERY_SIZES_EXPECTED)
-      expect(img.getAttribute('decoding')).toBe('async')
-      expect(img.getAttribute('alt')).toBe(`${title} photo ${i + 1} of ${n}`)
-      if (i === 0) {
-        expect(img.getAttribute('fetchpriority')).toBe('high')
-        expect(img.hasAttribute('loading')).toBe(false)
-      } else {
-        expect(img.getAttribute('loading')).toBe('lazy')
-        expect(img.hasAttribute('fetchpriority')).toBe(false)
-      }
-      const link = img.closest('a')
-      expect(link).not.toBeNull()
-      expect(link!.getAttribute('href')).toBe(`${base}?w=1600`)
-      expect(link!.getAttribute('href')).toMatch(/\?w=1600$/)
-      expect(link!.getAttribute('aria-label')).toBe(`View full size photo ${i + 1} of ${n}`)
-    })
   })
 
   it.each(CASES)('%s shows not entered for all fields', async (folder) => {
@@ -91,31 +49,85 @@ describe('vehicle listing page', () => {
     expect(text).not.toContain('undefined')
   })
 
-  it.each(CASES)('%s no <img> requests the original or 1600px', async (folder) => {
-    const { container } = await renderPage(folder)
-    const imgs = [...container.querySelectorAll('img')]
-    expect(imgs.length).toBeGreaterThan(0)
-    for (const img of imgs) {
-      const urls = [
-        img.getAttribute('src') ?? '',
-        ...(img.getAttribute('srcset') ?? '')
-          .split(',')
-          .map((c) => c.trim().split(/\s+/)[0]),
-      ]
-      for (const url of urls) expect(url).toMatch(/\?w=(200|300|400|800)$/)
-    }
-  })
-
   it.each(CASES)('%s images exist on disk', async (folder) => {
     const { container } = await renderPage(folder)
     for (const img of container.querySelectorAll('img')) {
-      const filename = img.getAttribute('src')!.split('?')[0].split('/').pop()!
+      const filename = img.getAttribute('src')!.split('/').pop()!
       expect(existsSync(join(process.cwd(), 'data-2026-12-08', folder, filename))).toBe(true)
     }
   })
 
+  it.each(CASES)('%s links back to the inventory', async (folder) => {
+    const { getByRole } = await renderPage(folder)
+    const nav = getByRole('navigation', { name: 'Breadcrumb' })
+    const link = within(nav).getByRole('link', { name: /Inventory/ })
+    expect(link.getAttribute('href')).toBe('/vehicles')
+  })
+
+  it.each(CASES)('%s gallery has n named thumbnail buttons', async (folder, _title, n) => {
+    const { container } = await renderPage(folder)
+    const section = container.querySelector<HTMLElement>('section[aria-label="Photo gallery"]')!
+    expect(section).not.toBeNull()
+    expect(section.querySelectorAll('button')).toHaveLength(n)
+    const buttons = within(section).getAllByRole('button', { name: /^View photo \d+ of \d+$/ })
+    expect(buttons).toHaveLength(n)
+    buttons.forEach((b, i) => {
+      expect(b).toHaveAccessibleName(`View photo ${i + 1} of ${n}`)
+    })
+  })
+
+  it.each(CASES)('%s hero photo is photo 1, outside the gallery', async (folder, title, n) => {
+    const { container } = await renderPage(folder)
+    const hero = container.querySelector('img.hero-img')!
+    expect(hero).not.toBeNull()
+    expect(hero.getAttribute('src')).toBe(`/vehicles/${folder}/photos/01.jpg`)
+    expect(hero.getAttribute('alt')).toBe(`${title} photo 1 of ${n}`)
+    expect(hero.getAttribute('loading')).toBeNull()
+    expect(hero.closest('section[aria-label="Photo gallery"]')).toBeNull()
+  })
+
+  it.each(CASES)('%s key facts panel shows price, mileage, vin, days and bucket', async (folder) => {
+    const { getByRole } = await renderPage(folder)
+    const aside = getByRole('complementary', { name: 'Key facts' })
+    const facts = [...aside.querySelectorAll('dd[data-fact]')]
+    expect(facts.map((dd) => dd.getAttribute('data-fact'))).toEqual([
+      'price',
+      'mileage',
+      'vin',
+      'days',
+      'bucket',
+    ])
+    expect(aside.querySelector('dd[data-fact="price"]')?.textContent).toBe('not entered')
+    expect(aside.querySelector('dd[data-fact="mileage"]')?.textContent).toBe('not entered')
+    expect(aside.querySelector('dd[data-fact="vin"]')?.textContent).toBe('not entered')
+    const { days, bucket } = vehicleAging(getVehicle(folder)!, new Date())
+    expect(aside.querySelector('dd[data-fact="days"]')?.textContent).toBe(`${days} days`)
+    expect(aside.querySelector('dd[data-fact="bucket"]')?.textContent).toBe(bucket)
+    // Facts must not reuse data-field (other tests count exactly 9 of those).
+    expect(aside.querySelectorAll('[data-field]')).toHaveLength(0)
+  })
+
+  it.each(CASES)('%s facts panel comes before the gallery', async (folder) => {
+    const { container, getByRole } = await renderPage(folder)
+    const aside = getByRole('complementary', { name: 'Key facts' })
+    const gallery = container.querySelector('section[aria-label="Photo gallery"]')!
+    expect(
+      aside.compareDocumentPosition(gallery) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+  })
+
+  it.each(CASES)('%s has no inline styles on dl rows', async (folder) => {
+    const { container } = await renderPage(folder)
+    expect(container.querySelectorAll('dl [style]')).toHaveLength(0)
+    expect(container.querySelectorAll('dl .dl-row').length).toBeGreaterThan(0)
+  })
+
   it('rejects for an unknown folder', async () => {
     await expect(renderPage('9999-fake-car')).rejects.toThrow()
+  })
+
+  it('renders dynamically (days on lot depends on now)', () => {
+    expect(dynamic).toBe('force-dynamic')
   })
 
   it('generateStaticParams returns all 9 folders', async () => {
