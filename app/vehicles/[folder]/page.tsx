@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { getAllVehicles, getVehicle, vehicleTitle } from '../../../lib/vehicles'
 import { displayCents, displayValue } from '../../../lib/display'
+import { allInCostCents, frontGrossCents } from '../../../lib/margin'
 
 type Params = { folder: string }
 
@@ -68,6 +69,10 @@ export default async function VehiclePage({
             <dd data-field={key}>{value}</dd>
           </div>
         ))}
+      </dl>
+      <dl aria-label="Margin">
+        <div style={{ display: 'contents' }}><dt>All-in cost</dt><dd data-calc="all_in_cost">{displayCents(allInCostCents(v))}</dd></div>
+        <div style={{ display: 'contents' }}><dt>Front gross</dt><dd data-calc="front_gross">{displayCents(frontGrossCents(v))}</dd></div>
       </dl>
     </main>
   )
