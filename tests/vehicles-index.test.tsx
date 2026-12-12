@@ -6,6 +6,7 @@ import VehicleIndex from '../app/vehicles/VehicleIndex'
 import VehiclesIndexPage from '../app/vehicles/page'
 import { getAllVehicles, vehicleTitle } from '../lib/vehicles'
 import { formatDays } from '../lib/aging'
+import { THUMB_WIDTHS, photoSrcSet, photoUrl } from '../lib/photo-src'
 
 afterEach(() => {
   cleanup()
@@ -28,7 +29,7 @@ describe('VehicleIndex', () => {
       expect(li.textContent).toContain(vehicleTitle(v))
       expect(li.querySelector('a')?.getAttribute('href')).toBe(`/vehicles/${v.folderName}`)
       const src = li.querySelector('img')?.getAttribute('src') ?? ''
-      expect(src).toBe(`/vehicles/${v.folderName}/photos/01.jpg`)
+      expect(src).toBe(`/vehicles/${v.folderName}/photos/01.jpg?w=400`)
       expect(existsSync(join(process.cwd(), 'data-2026-12-08', v.folderName, '01.jpg'))).toBe(true)
       expect(li.querySelector('[data-field="days"]')?.textContent).toBe('3 days')
       expect(li.querySelector('[data-field="bucket"]')?.textContent).toBe('0-30')
@@ -94,7 +95,7 @@ describe('VehicleIndex card grid (WAY-157)', () => {
     })
   })
 
-  it('thumbnail has explicit width/height attributes and lazy loading', () => {
+  it('thumbnail has explicit width/height attributes; all but the first lazy-load', () => {
     const vehicles = getAllVehicles()
     const { container } = render(<VehicleIndex vehicles={vehicles} asOf={asOf} />)
     const lis = items(container)
@@ -104,7 +105,7 @@ describe('VehicleIndex card grid (WAY-157)', () => {
       expect(img).not.toBeNull()
       expect(img?.getAttribute('width')).toBe('400')
       expect(img?.getAttribute('height')).toBe('300')
-      expect(img?.getAttribute('loading')).toBe('lazy')
+      expect(img?.getAttribute('loading')).toBe(i === 0 ? null : 'lazy')
       expect(img?.classList.contains('vehicle-thumb')).toBe(true)
       expect(img?.getAttribute('alt')).toBe(`${vehicleTitle(v)} thumbnail`)
     })
@@ -191,7 +192,7 @@ describe('VehicleIndex card grid (WAY-157)', () => {
     }
     const { container } = render(<VehicleIndex vehicles={[shuffled]} asOf={asOf} />)
     expect(container.querySelector('img')?.getAttribute('src')).toBe(
-      `/vehicles/${base.folderName}/photos/01.jpg`,
+      `/vehicles/${base.folderName}/photos/01.jpg?w=400`,
     )
     // Input array must not be mutated by sorting.
     expect(shuffled.photos.map((p) => p.position)).toEqual([3, 2, 1])
@@ -206,6 +207,88 @@ describe('VehicleIndex card grid (WAY-157)', () => {
       expect(li.classList.contains('vehicle-card')).toBe(true)
     }
     expect(container.querySelector('main.inventory')).not.toBeNull()
+  })
+})
+
+// WAY-158: responsive thumbnails served by the resize route.
+describe('VehicleIndex responsive thumbnails (WAY-158)', () => {
+  const asOf = new Date(Date.UTC(2026, 11, 11))
+  const imgs = () => {
+    const { container } = render(<VehicleIndex vehicles={getAllVehicles()} asOf={asOf} />)
+    const list = [...container.querySelectorAll('img')]
+    expect(list).toHaveLength(9)
+    return list
+  }
+  const widthOf = (url: string) => new URL(url, 'http://x').searchParams.getAll('w')
+  const candidates = (srcset: string) =>
+    srcset.split(',').map((c) => {
+      const [url, desc] = c.trim().split(/\s+/)
+      return { url, desc }
+    })
+
+  it('src requests a resized width <= 800', () => {
+    for (const img of imgs()) {
+      const ws = widthOf(img.getAttribute('src')!)
+      expect(ws).toHaveLength(1)
+      expect(Number(ws[0])).toBeGreaterThan(0)
+      expect(Number(ws[0])).toBeLessThanOrEqual(800)
+    }
+  })
+
+  it('srcset offers 200/300/400/800w, all with a w param, none above 800', () => {
+    for (const img of imgs()) {
+      const folder = img.closest('li')!.getAttribute('data-folder')
+      const list = candidates(img.getAttribute('srcset') ?? '')
+      expect(list.map((c) => c.desc)).toEqual(['200w', '300w', '400w', '800w'])
+      for (const { url, desc } of list) {
+        const ws = widthOf(url)
+        expect(ws).toEqual([desc.slice(0, -1)])
+        expect(Number(ws[0])).toBeLessThanOrEqual(800)
+        expect(url.startsWith(`/vehicles/${folder}/photos/`)).toBe(true)
+      }
+    }
+  })
+
+  it('has a sizes attribute matching the card layout', () => {
+    for (const img of imgs()) {
+      const sizes = img.getAttribute('sizes') ?? ''
+      expect(sizes).not.toBe('')
+      expect(sizes).toContain('(max-width: 40rem) 112px')
+    }
+  })
+
+  it('first card is high priority and not lazy; the rest are lazy', () => {
+    const [first, ...rest] = imgs()
+    expect(first.getAttribute('fetchpriority')).toBe('high')
+    expect(first.getAttribute('loading')).toBeNull()
+    for (const img of rest) {
+      expect(img.getAttribute('loading')).toBe('lazy')
+      expect(img.getAttribute('fetchpriority')).toBeNull()
+    }
+  })
+
+  it('never references the bare original', () => {
+    for (const img of imgs()) {
+      const urls = [
+        img.getAttribute('src')!,
+        ...candidates(img.getAttribute('srcset') ?? '').map((c) => c.url),
+      ]
+      for (const url of urls) {
+        expect(url).toMatch(/\?w=\d+$/)
+        expect(url.endsWith('.jpg')).toBe(false)
+      }
+    }
+  })
+})
+
+describe('photo-src helpers', () => {
+  it('builds route URLs and srcsets', () => {
+    expect(photoUrl('a', '01.jpg')).toBe('/vehicles/a/photos/01.jpg')
+    expect(photoUrl('a', '01.jpg', 300)).toBe('/vehicles/a/photos/01.jpg?w=300')
+    expect(photoSrcSet('a', '01.jpg', [200, 400])).toBe(
+      '/vehicles/a/photos/01.jpg?w=200 200w, /vehicles/a/photos/01.jpg?w=400 400w',
+    )
+    expect(Math.max(...THUMB_WIDTHS)).toBe(800)
   })
 })
 
