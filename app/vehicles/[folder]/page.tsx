@@ -1,8 +1,14 @@
 import type { Metadata } from 'next'
+import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { getAllVehicles, getVehicle, vehicleTitle } from '../../../lib/vehicles'
 import { displayCents, displayValue } from '../../../lib/display'
 import { allInCostCents, frontGrossCents } from '../../../lib/margin'
+import { vehicleAging } from '../../../lib/aging'
+import PhotoGallery from './PhotoGallery'
+
+// Days on lot depends on "now", so this page must render per request.
+export const dynamic = 'force-dynamic'
 
 type Params = { folder: string }
 
@@ -33,6 +39,17 @@ export default async function VehiclePage({
   const title = vehicleTitle(v)
   const photos = [...v.photos].sort((a, b) => a.position - b.position)
   const n = photos.length
+  const first = photos[0]
+  const photoSrc = (filename: string) => `/vehicles/${folder}/photos/${filename}`
+  const { days, bucket } = vehicleAging(v, new Date())
+
+  const facts: Array<[string, string, string]> = [
+    ['Price', 'price', displayCents(v.price_cents)],
+    ['Mileage', 'mileage', displayValue(v.mileage)],
+    ['VIN', 'vin', displayValue(v.vin)],
+    ['Days on lot', 'days', `${days} days`],
+    ['Aging bucket', 'bucket', bucket],
+  ]
 
   const fields: Array<[string, string, string]> = [
     ['VIN', 'vin', displayValue(v.vin)],
@@ -47,33 +64,50 @@ export default async function VehiclePage({
   ]
 
   return (
-    <main>
+    <main className="vehicle-detail">
+      <nav aria-label="Breadcrumb" className="breadcrumb">
+        <Link href="/vehicles">← Inventory</Link>
+      </nav>
       <h1>{title}</h1>
-      <section aria-label="Photo gallery">
-        <p className="muted">{`${n} photos`}</p>
-        <div className="gallery">
-          {photos.map((p) => (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              key={p.filename}
-              src={`/vehicles/${folder}/photos/${p.filename}`}
-              alt={`${title} photo ${p.position} of ${n}`}
-              loading="lazy"
-            />
-          ))}
-        </div>
-      </section>
+      <div className="vehicle-hero">
+        {first && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            className="hero-img"
+            src={photoSrc(first.filename)}
+            alt={`${title} photo 1 of ${n}`}
+          />
+        )}
+        <aside aria-label="Key facts" className="facts">
+          <dl>
+            {facts.map(([label, key, value]) => (
+              <div key={key} className="dl-row">
+                <dt>{label}</dt>
+                <dd data-fact={key}>{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </aside>
+      </div>
+      <PhotoGallery
+        title={title}
+        photos={photos.map((p) => ({
+          src: photoSrc(p.filename),
+          alt: `${title} photo ${p.position} of ${n}`,
+        }))}
+      />
+      <h2>Details</h2>
       <dl>
         {fields.map(([label, key, value]) => (
-          <div key={key} style={{ display: 'contents' }}>
+          <div key={key} className="dl-row">
             <dt>{label}</dt>
             <dd data-field={key}>{value}</dd>
           </div>
         ))}
       </dl>
       <dl aria-label="Margin">
-        <div style={{ display: 'contents' }}><dt>All-in cost</dt><dd data-calc="all_in_cost">{displayCents(allInCostCents(v))}</dd></div>
-        <div style={{ display: 'contents' }}><dt>Front gross</dt><dd data-calc="front_gross">{displayCents(frontGrossCents(v))}</dd></div>
+        <div className="dl-row"><dt>All-in cost</dt><dd data-calc="all_in_cost">{displayCents(allInCostCents(v))}</dd></div>
+        <div className="dl-row"><dt>Front gross</dt><dd data-calc="front_gross">{displayCents(frontGrossCents(v))}</dd></div>
       </dl>
       <p className="muted">
         All-in cost = purchase price + auction fee + transport cost + recon
