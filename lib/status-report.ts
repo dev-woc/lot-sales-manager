@@ -57,12 +57,31 @@ export function agingBucketCounts(
   return counts
 }
 
+export const PRODUCTION_URL = 'https://lot-sales-manager.vercel.app'
+
+export type DeployStatus = { deployed: true; url: string; source: 'vercel-env' | 'recorded' }
+
+/**
+ * Env is passed in by the caller (this module never reads process.env).
+ * VERCEL_PROJECT_PRODUCTION_URL is set even in previews, so it is only trusted
+ * together with VERCEL_ENV === 'production'.
+ * Source: https://vercel.com/docs/environment-variables/system-environment-variables
+ */
+export function deployStatusFromEnv(env: Record<string, string | undefined>): DeployStatus {
+  if (env.VERCEL_ENV === 'production' && env.VERCEL_PROJECT_PRODUCTION_URL) {
+    return { deployed: true, url: env.VERCEL_PROJECT_PRODUCTION_URL, source: 'vercel-env' }
+  }
+  return { deployed: true, url: PRODUCTION_URL.replace(/^https:\/\//, ''), source: 'recorded' }
+}
+
 export function generateStatusReport({
   vehicles,
   asOf,
+  deploy = deployStatusFromEnv({}),
 }: {
   vehicles: VehicleRecord[]
   asOf: Date
+  deploy?: DeployStatus
 }): string {
   const n = vehicles.length
   const counts = agingBucketCounts(vehicles, asOf)
@@ -77,15 +96,18 @@ export function generateStatusReport({
     `- listing pages built ${n}/${n}`,
     `- price entered ${priced}/${n}`,
     `- cost entered ${costed}/${n}`,
-    '- deployed: not yet (milestone 7)',
+    `- deployed: yes (${deploy.url})` +
+      (deploy.source === 'vercel-env'
+        ? ' — live (Vercel production env)'
+        : ' — recorded 2026-12-12 (PR #7, WAY-132); not live-checked'),
     'Blocking decisions (TBD Jordan):',
     ...PRD_BLOCKING_DECISIONS.map((d) => `- ${d.label}`),
     'Resolved (PRD §3, 2026-12-11):',
     PRD_RESOLVED_DECISIONS.map((d) => d.label).join(', '),
-    'Next 3 actions:',
-    '1. Deploy to Vercel + Neon (milestone 7)',
-    '2. Jordan supplies per-unit VIN/mileage/price/cost',
-    '3. Confirm FL dealer license class with an attorney / FL DHSMV',
+    'Next actions:',
+    '1. Jordan supplies per-unit VIN/mileage/price/cost',
+    '2. Confirm FL dealer license class with an attorney / FL DHSMV',
+    '3. Jordan supplies dealer name/role',
   ]
   return lines.join('\n') + '\n'
 }
