@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeAll, describe, expect, it } from 'vitest'
 import PhotoGallery, {
+  GALLERY_TILE_SIZES,
   type GalleryPhoto,
 } from '../app/vehicles/[folder]/PhotoGallery'
 
@@ -24,11 +25,13 @@ beforeAll(() => {
   }
 })
 
-const photos: GalleryPhoto[] = [
-  { src: '/a/01.jpg', alt: 'Car photo 1 of 3' },
-  { src: '/a/02.jpg', alt: 'Car photo 2 of 3' },
-  { src: '/a/03.jpg', alt: 'Car photo 3 of 3' },
-]
+const photo = (nn: string, i: number): GalleryPhoto => ({
+  src: `/a/${nn}.jpg?w=300`,
+  srcSet: [200, 300, 400, 800].map((w) => `/a/${nn}.jpg?w=${w} ${w}w`).join(', '),
+  fullSrc: `/a/${nn}.jpg?w=1600`,
+  alt: `Car photo ${i} of 3`,
+})
+const photos: GalleryPhoto[] = [photo('01', 1), photo('02', 2), photo('03', 3)]
 
 function setup() {
   const utils = render(<PhotoGallery title="2020 Honda Pilot" photos={photos} />)
@@ -63,11 +66,18 @@ describe('PhotoGallery', () => {
     )
     expect(imgs).toHaveLength(3)
     expect(Array.from(imgs).map((img) => img.getAttribute('src'))).toEqual([
-      '/a/01.jpg',
-      '/a/02.jpg',
-      '/a/03.jpg',
+      '/a/01.jpg?w=300',
+      '/a/02.jpg?w=300',
+      '/a/03.jpg?w=300',
     ])
-    imgs.forEach((img) => expect(img).toHaveAttribute('loading', 'lazy'))
+    imgs.forEach((img, i) => {
+      expect(img).toHaveAttribute('loading', 'lazy')
+      expect(img).toHaveAttribute('srcset', photos[i].srcSet)
+      expect(img).toHaveAttribute('sizes', GALLERY_TILE_SIZES)
+      expect(img).toHaveAttribute('decoding', 'async')
+    })
+    // The 1600px lightbox image is never requested while closed.
+    expect(container.innerHTML).not.toContain('w=1600')
     expect(dialog).not.toHaveAttribute('open')
     expect(dialog).toBeEmptyDOMElement()
     expect(dialog).toHaveAttribute('aria-label', '2020 Honda Pilot photo viewer')
@@ -78,7 +88,8 @@ describe('PhotoGallery', () => {
     openAt(thumbs, 1)
     expect(dialog).toHaveAttribute('open')
     const full = dialog.querySelector('img.lightbox-img')
-    expect(full).toHaveAttribute('src', '/a/02.jpg')
+    expect(full).toHaveAttribute('src', '/a/02.jpg?w=1600')
+    expect(full).not.toHaveAttribute('srcset')
     expect(full).not.toHaveAttribute('loading')
     expect(within(dialog).getByText('Photo 2 of 3')).toBeInTheDocument()
   })
@@ -92,7 +103,7 @@ describe('PhotoGallery', () => {
     expect(within(dialog).getByText('Photo 1 of 3')).toBeInTheDocument()
     expect(dialog.querySelector('img.lightbox-img')).toHaveAttribute(
       'src',
-      '/a/01.jpg',
+      '/a/01.jpg?w=1600',
     )
     fireEvent.keyDown(dialog, { key: 'ArrowLeft' })
     expect(within(dialog).getByText('Photo 3 of 3')).toBeInTheDocument()
