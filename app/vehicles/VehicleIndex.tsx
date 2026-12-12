@@ -38,11 +38,19 @@ export default function VehicleIndex({
                 ) : (
                   <span className="vehicle-thumb vehicle-thumb--empty" aria-hidden="true" />
                 )}
-                <span className="vehicle-card-title">{title}</span>
+                <span className="vehicle-card-title" data-field="title">
+                  {title}
+                </span>
                 <span className="vehicle-card-meta">
-                  <span data-field="days">{formatDays(days)}</span>
-                  <span className="aging-badge" data-field="bucket" data-bucket={bucket}>
-                    {bucket}
+                  <span className="vehicle-card-days">
+                    On lot: <span data-field="days">{formatDays(days)}</span>
+                  </span>
+                  <span
+                    className="aging-badge"
+                    data-bucket={bucket}
+                    aria-label={`Aging bucket: ${bucket} days`}
+                  >
+                    <span data-field="bucket">{bucket}</span> days
                   </span>
                 </span>
               </a>
