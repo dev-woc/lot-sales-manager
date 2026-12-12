@@ -145,7 +145,11 @@ deviate:
   structurally "not entered" until Jordan supplies it. Risk: someone
   mistakes an empty field for a zero. Mitigation: UI and reports must
   render missing cost data as "not entered", never as $0 or an
-  estimate dressed up as real.
+  estimate dressed up as real. A value that is not a real, finite
+  number (`null`, `undefined`, `NaN`, `Infinity`) is "not entered";
+  only a finite number counts as an entered amount, so a real `0`
+  shows as `$0.00` while a non-finite value never renders as a dollar
+  figure.
 - **Licensing/legal exposure is FL-specific and the license TYPE is
   still unconfirmed** (state confirmed FL 2026-12-11; license class
   TBD). OPEN LEGAL-RISK FLAG -- not a build blocker. Mitigation: no

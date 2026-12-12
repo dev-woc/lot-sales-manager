@@ -19,8 +19,15 @@ export type CostInputs = {
 
 export type MarginInputs = CostInputs & { price_cents: Cents }
 
+// A value counts as "entered" only if it is a real, finite number.
+//
+// `null` and `undefined` are missing. So are `NaN` and `Infinity`: neither is
+// an amount an operator typed, and letting them through would render a
+// fabricated-looking figure ("$NaN", "$∞") in the UI -- precisely the failure
+// this module exists to prevent. `typeof n === 'number'` is too loose here
+// because it accepts both. A real `0` is finite, so it stays an entered value.
 function isEntered(n: Cents): n is number {
-  return typeof n === 'number'
+  return typeof n === 'number' && Number.isFinite(n)
 }
 
 export function allInCostCents(v: CostInputs): number | null {

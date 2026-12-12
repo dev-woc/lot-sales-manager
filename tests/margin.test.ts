@@ -204,3 +204,143 @@ describe('margin math', () => {
     expect(frontGrossCents(noPrice as unknown as MarginInputs)).toBeNull()
   })
 })
+
+// The WAY-130 acceptance criteria, restated one-to-one as named tests. The
+// cases above probe the same behaviour from several angles; this block is the
+// direct, literal statement of the three rules so a reader can check the
+// acceptance list against the suite without inferring anything.
+describe('WAY-130 acceptance criteria', () => {
+  const FULL: MarginInputs = {
+    price_cents: 1000000,
+    purchase_price_cents: 500000,
+    auction_fee_cents: 50000,
+    transport_cost_cents: 30000,
+    recon_cost_cents: 40000,
+    holding_cost_cents: 20000,
+  }
+
+  const ALL_INPUTS = ['price_cents', ...COST_KEYS] as const
+
+  it('all inputs present -> real number', () => {
+    const cost = allInCostCents(FULL)
+    const frontGross = frontGrossCents(FULL)
+    // Real numbers, not null: price 1,000,000 minus the 640,000 sum of costs.
+    expect(typeof cost).toBe('number')
+    expect(typeof frontGross).toBe('number')
+    expect(cost).toBe(640000)
+    expect(frontGross).toBe(360000)
+    expect(Number.isFinite(cost)).toBe(true)
+    expect(Number.isFinite(frontGross)).toBe(true)
+  })
+
+  it.each([null, undefined] as const)(
+    'one missing -> not entered (%s), for each of the 6 inputs',
+    (missing) => {
+      for (const key of ALL_INPUTS) {
+        const v = { ...FULL, [key]: missing } as MarginInputs
+        // All-in cost depends on the 5 costs only; front gross depends on
+        // price as well. Whichever of the two the missing input feeds, it
+        // must be null -- never a partial sum, and never the other figure.
+        if (key === 'price_cents') {
+          expect(allInCostCents(v), `${key} should not affect all-in cost`).toBe(640000)
+        } else {
+          expect(allInCostCents(v), `all-in cost with ${key} missing`).toBeNull()
+        }
+        expect(frontGrossCents(v), `front gross with ${key} missing`).toBeNull()
+        expect(displayCents(frontGrossCents(v))).toBe('not entered')
+      }
+    },
+  )
+
+  it('none present -> not entered', () => {
+    for (const missing of [null, undefined] as const) {
+      const v = Object.fromEntries(
+        ALL_INPUTS.map((key) => [key, missing]),
+      ) as unknown as MarginInputs
+      expect(allInCostCents(v)).toBeNull()
+      expect(frontGrossCents(v)).toBeNull()
+      expect(displayCents(allInCostCents(v))).toBe('not entered')
+      expect(displayCents(frontGrossCents(v))).toBe('not entered')
+    }
+  })
+
+  it('a real 0 counts as entered, not as missing', () => {
+    const v = { ...FULL, holding_cost_cents: 0 }
+    expect(allInCostCents(v)).toBe(620000)
+    expect(frontGrossCents(v)).toBe(380000)
+    expect(displayCents(frontGrossCents(v))).toBe('$3,800.00')
+  })
+
+  it('displayCents(frontGrossCents(x)): "$X.XX" when complete, "not entered" otherwise', () => {
+    // Full case: a formatted dollar amount, not the placeholder.
+    const full = displayCents(frontGrossCents(FULL))
+    expect(full).toBe('$3,600.00')
+    expect(full).toMatch(/^\$[\d,]+\.\d{2}$/)
+    expect(full).not.toBe('not entered')
+
+    // One-missing case, for every one of the 6 inputs.
+    for (const key of ALL_INPUTS) {
+      const oneMissing = displayCents(
+        frontGrossCents({ ...FULL, [key]: null } as MarginInputs),
+      )
+      expect(oneMissing, `front gross display with ${key} missing`).toBe('not entered')
+    }
+
+    // None-present case.
+    const nonePresent = displayCents(
+      frontGrossCents(
+        Object.fromEntries(ALL_INPUTS.map((key) => [key, null])) as unknown as MarginInputs,
+      ),
+    )
+    expect(nonePresent).toBe('not entered')
+  })
+})
+
+// A value that is not a real, finite amount is not an entered amount. `NaN`
+// and `Infinity` are the two numbers that would otherwise slip past a bare
+// `typeof === 'number'` check and render as "$NaN" / "$∞" -- a
+// fabricated-looking figure, which is the one thing this module must never do.
+describe('non-finite numbers are not entered', () => {
+  const FULL: MarginInputs = {
+    price_cents: 1000000,
+    purchase_price_cents: 500000,
+    auction_fee_cents: 50000,
+    transport_cost_cents: 30000,
+    recon_cost_cents: 40000,
+    holding_cost_cents: 20000,
+  }
+
+  it.each([NaN, Infinity, -Infinity])(
+    'allInCostCents is null when a cost input is %s',
+    (bad) => {
+      for (const key of COST_KEYS) {
+        const v = { ...FULL, [key]: bad } as MarginInputs
+        expect(allInCostCents(v), key).toBeNull()
+        expect(frontGrossCents(v), key).toBeNull()
+        expect(displayCents(allInCostCents(v))).toBe('not entered')
+      }
+    },
+  )
+
+  it.each([NaN, Infinity, -Infinity])(
+    'frontGrossCents is null when price_cents is %s',
+    (bad) => {
+      const v = { ...FULL, price_cents: bad } as MarginInputs
+      expect(allInCostCents(v)).toBe(640000)
+      expect(frontGrossCents(v)).toBeNull()
+      expect(displayCents(frontGrossCents(v))).toBe('not entered')
+    },
+  )
+
+  it('never renders a non-finite amount as a dollar figure', () => {
+    for (const bad of [NaN, Infinity, -Infinity]) {
+      expect(displayCents(bad)).toBe('not entered')
+      expect(displayCents(bad)).not.toContain('$')
+    }
+  })
+
+  it('still treats a real 0 as entered', () => {
+    expect(displayCents(0)).toBe('$0.00')
+    expect(allInCostCents({ ...FULL, holding_cost_cents: 0 })).toBe(620000)
+  })
+})
