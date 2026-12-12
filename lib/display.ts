@@ -1,3 +1,5 @@
+import type { AgingBucket } from './aging'
+
 /**
  * Canonical placeholder for a value the user has not entered yet.
  *
@@ -41,4 +43,88 @@ export function displayCents(v: number | null | undefined): string {
     style: 'currency',
     currency: 'USD',
   }).format(v / 100)
+}
+
+/**
+ * Whole-dollar USD formatter. `minimumFractionDigits: 0` must be explicit:
+ * currency style defaults the minimum to 2, and min > max throws a RangeError.
+ */
+const WHOLE_DOLLARS = new Intl.NumberFormat('en-US', {
+  style: 'currency',
+  currency: 'USD',
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 0,
+})
+
+const WHOLE_NUMBER = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 })
+
+const GROUPED_NUMBER = new Intl.NumberFormat('en-US')
+
+/** True when `v` is missing or non-finite, i.e. must render as `NOT_ENTERED`. */
+function isMissingNumber(v: number | null | undefined): v is null | undefined {
+  return v === null || v === undefined || !Number.isFinite(v)
+}
+
+/**
+ * Render an odometer reading as grouped whole miles, e.g. `123,456 mi`.
+ *
+ * A missing value (`null`/`undefined`) or a non-finite number is
+ * `NOT_ENTERED` -- never coerced to `0`. A real `0` is a deliberate entry and
+ * renders `0 mi`.
+ */
+export function displayMileage(v: number | null | undefined): string {
+  if (isMissingNumber(v)) {
+    return NOT_ENTERED
+  }
+  return WHOLE_NUMBER.format(Math.round(v) || 0) + ' mi'
+}
+
+/**
+ * Render an amount in cents as whole USD dollars, e.g. `$12,995`. Display
+ * only: storage stays in cents. Rounds half-up to the nearest dollar and
+ * normalises `-0`, so a small negative never renders as `-$0`.
+ *
+ * A missing value (`null`/`undefined`) or a non-finite number is
+ * `NOT_ENTERED` -- never coerced to `0`. A real `0` is a deliberate entry and
+ * renders `$0`.
+ */
+export function displayDollars(cents: number | null | undefined): string {
+  if (isMissingNumber(cents)) {
+    return NOT_ENTERED
+  }
+  const dollars = Math.round(cents / 100) || 0
+  return WHOLE_DOLLARS.format(dollars)
+}
+
+/**
+ * Render a count with a correctly pluralised unit, e.g. `1 day`, `4 days`.
+ *
+ * A missing value (`null`/`undefined`) or a non-finite number is
+ * `NOT_ENTERED` -- never coerced to `0`. A real `0` renders `0 days`.
+ */
+export function pluralize(n: number | null | undefined, unit: string): string {
+  if (isMissingNumber(n)) {
+    return NOT_ENTERED
+  }
+  return `${GROUPED_NUMBER.format(n)} ${n === 1 ? unit : unit + 's'}`
+}
+
+/** Visual tone for an aging bucket, from freshest to most stale. */
+export type AgingTone = 'fresh' | 'amber' | 'orange' | 'red'
+
+const AGING_TONES: Record<AgingBucket, AgingTone> = {
+  '0-30': 'fresh',
+  '31-45': 'amber',
+  '46-60': 'orange',
+  '60+': 'red',
+}
+
+/** Human-readable label for an aging bucket, e.g. `0-30 days`. */
+export function agingBucketLabel(bucket: AgingBucket): string {
+  return `${bucket} days`
+}
+
+/** Visual tone for an aging bucket: 0-30 fresh, 31-45 amber, 46-60 orange, 60+ red. */
+export function agingBucketTone(bucket: AgingBucket): AgingTone {
+  return AGING_TONES[bucket]
 }
