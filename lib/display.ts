@@ -101,12 +101,22 @@ export function displayDollars(cents: number | null | undefined): string {
  *
  * A missing value (`null`/`undefined`) or a non-finite number is
  * `NOT_ENTERED` -- never coerced to `0`. A real `0` renders `0 days`.
+ *
+ * The singular/plural choice follows the number as rendered, so a value that
+ * displays as `1` (e.g. `1.0001`) reads `1 day`, never `1 days`; `-1` reads
+ * `-1 day`. Negative zero (and tiny negatives that render as zero) are
+ * normalised so they never render as `-0 days`.
  */
 export function pluralize(n: number | null | undefined, unit: string): string {
   if (isMissingNumber(n)) {
     return NOT_ENTERED
   }
-  return `${GROUPED_NUMBER.format(n)} ${n === 1 ? unit : unit + 's'}`
+  let rendered = GROUPED_NUMBER.format(n)
+  if (rendered === '-0') {
+    rendered = '0'
+  }
+  const singular = rendered === '1' || rendered === '-1'
+  return `${rendered} ${singular ? unit : unit + 's'}`
 }
 
 /** Visual tone for an aging bucket, from freshest to most stale. */

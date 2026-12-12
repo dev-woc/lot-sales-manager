@@ -129,6 +129,11 @@ describe('displayMileage', () => {
     expect(displayMileage(123456.5)).toBe('123,457 mi')
   })
 
+  it('never renders negative zero as "-0 mi"', () => {
+    expect(displayMileage(-0)).toBe('0 mi')
+    expect(displayMileage(-0.4)).toBe('0 mi')
+  })
+
   it('renders null and undefined as "not entered"', () => {
     expect(displayMileage(null)).toBe('not entered')
     expect(displayMileage(undefined)).toBe('not entered')
@@ -161,6 +166,7 @@ describe('displayDollars', () => {
   it('rounds sub-dollar amounts to "$0" without a negative zero', () => {
     expect(displayDollars(49)).toBe('$0')
     expect(displayDollars(-49)).toBe('$0')
+    expect(displayDollars(-0)).toBe('$0')
   })
 
   it('rounds half-up to the nearest dollar', () => {
@@ -195,6 +201,21 @@ describe('pluralize', () => {
 
   it('groups thousands', () => {
     expect(pluralize(1500, 'day')).toBe('1,500 days')
+  })
+
+  it('uses the singular for -1', () => {
+    expect(pluralize(-1, 'day')).toBe('-1 day')
+    expect(pluralize(-2, 'day')).toBe('-2 days')
+  })
+
+  it('never renders negative zero as "-0"', () => {
+    expect(pluralize(-0, 'day')).toBe('0 days')
+    expect(pluralize(-0.0001, 'day')).toBe('0 days')
+  })
+
+  it('chooses singular/plural from the rendered number, never "1 days"', () => {
+    expect(pluralize(1.0001, 'day')).toBe('1 day')
+    expect(pluralize(1.5, 'day')).toBe('1.5 days')
   })
 
   it.each([null, undefined, NaN, Infinity, -Infinity])(
