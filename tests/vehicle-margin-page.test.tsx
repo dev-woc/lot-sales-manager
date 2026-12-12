@@ -1,7 +1,71 @@
 import { render } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import VehiclePage from '../app/vehicles/[folder]/page'
 import { getAllVehicles } from '../lib/vehicles'
+
+// The seed data has every cost input null, so the suite above only ever
+// exercises the page's all-missing branch. That leaves the other half of
+// acceptance (a) unproven at the UI level: that the page actually *computes*
+// and renders front gross once every input is entered. A page that hardcoded
+// "not entered" would satisfy every test above, so we render two synthetic
+// fixtures here -- one complete, one missing exactly one cost input -- to pin
+// the real behaviour.
+//
+// These are test fixtures only. No seed row, manifest or data file is touched,
+// and nothing here is written back to the app.
+const fixtures = vi.hoisted(() => {
+  const photos = [
+    { filename: '01.jpg', bytes: 111, position: 1 },
+    { filename: '02.jpg', bytes: 222, position: 2 },
+  ]
+  // vin / mileage / condition_notes stay null: this fixture exists to exercise
+  // the margin rows, and inventing vehicle identity data would be exactly the
+  // fabrication the feature forbids.
+  const FULL = {
+    folderName: 'way130-fixture-complete',
+    year: 2020,
+    make: 'Honda',
+    model: 'Pilot',
+    trim: 'EX-L',
+    photos,
+    vin: null,
+    mileage: null,
+    condition_notes: null,
+    price_cents: 1000000,
+    purchase_price_cents: 500000,
+    auction_fee_cents: 50000,
+    transport_cost_cents: 30000,
+    recon_cost_cents: 40000,
+    holding_cost_cents: 20000,
+  }
+  const ONE_MISSING = {
+    ...FULL,
+    folderName: 'way130-fixture-one-missing',
+    holding_cost_cents: null,
+  }
+  return {
+    FULL,
+    ONE_MISSING,
+    byFolder: {
+      [FULL.folderName]: FULL,
+      [ONE_MISSING.folderName]: ONE_MISSING,
+    } as Record<string, unknown>,
+  }
+})
+
+vi.mock('../lib/vehicles', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../lib/vehicles')>()
+  return {
+    ...actual,
+    // Fixtures win for their two synthetic folder names; every real folder
+    // still resolves through the real lookup, so the seed-data tests above
+    // are unaffected.
+    getVehicle: (folder: string) =>
+      (fixtures.byFolder[folder] ?? actual.getVehicle(folder)) as ReturnType<
+        typeof actual.getVehicle
+      >,
+  }
+})
 
 async function renderPage(folder: string) {
   return render(await VehiclePage({ params: Promise.resolve({ folder }) }))
@@ -79,6 +143,62 @@ describe('vehicle page margin rows', () => {
     // In particular: holding cost is never aging-days x a rate, and never $0.
     expect(dd!.textContent).not.toContain('$')
     expect(dd!.textContent).not.toMatch(/\d/)
+  })
+
+  // Acceptance (a), positive half: with every input entered the page renders a
+  // real computed figure -- not the placeholder. Without this, "the UI shows
+  // not entered when something is missing" is satisfied by a page that shows
+  // "not entered" unconditionally.
+  it('renders computed all-in cost and front gross when every input is entered', async () => {
+    const { container } = await renderPage(fixtures.FULL.folderName)
+
+    // price 1,000,000 - (500,000 + 50,000 + 30,000 + 40,000 + 20,000) = 360,000
+    const allIn = container.querySelector('dd[data-calc="all_in_cost"]')
+    const frontGross = container.querySelector('dd[data-calc="front_gross"]')
+    expect(allIn?.textContent).toBe('$6,400.00')
+    expect(frontGross?.textContent).toBe('$3,600.00')
+    expect(frontGross?.textContent).not.toBe('not entered')
+
+    // Each entered field renders its own real amount, including holding cost.
+    expect(
+      container.querySelector('dd[data-field="holding_cost"]')?.textContent,
+    ).toBe('$200.00')
+    expect(container.querySelector('dd[data-field="price"]')?.textContent).toBe(
+      '$10,000.00',
+    )
+  })
+
+  // Acceptance (a), negative half, at the UI level: dropping exactly ONE of the
+  // 5 cost inputs must blank both calculated rows. This is the case the seed
+  // data cannot reach, since there every input is already missing.
+  it('renders "not entered" for both calculated rows when exactly one input is missing', async () => {
+    const { container } = await renderPage(fixtures.ONE_MISSING.folderName)
+
+    for (const key of CALC_FIELDS) {
+      const dd = container.querySelector(`dd[data-calc="${key}"]`)
+      expect(dd).not.toBeNull()
+      expect(dd!.textContent).toBe('not entered')
+      // Never a partial estimate presented as real: no currency, no digits.
+      expect(dd!.textContent).not.toContain('$')
+      expect(dd!.textContent).not.toMatch(/\d/)
+    }
+
+    // The one missing input is the placeholder; the other four still show
+    // their entered amounts -- missing data is never coerced to $0.00, and
+    // present data is never blanked either.
+    expect(
+      container.querySelector('dd[data-field="holding_cost"]')?.textContent,
+    ).toBe('not entered')
+    for (const key of ['purchase_price', 'auction_fee', 'transport_cost', 'recon_cost']) {
+      const dd = container.querySelector(`dd[data-field="${key}"]`)
+      expect(dd!.textContent, key).toContain('$')
+      expect(dd!.textContent, key).not.toBe('not entered')
+      expect(dd!.textContent, key).not.toBe('$0.00')
+    }
+
+    const text = container.textContent ?? ''
+    expect(text).not.toContain('null')
+    expect(text).not.toContain('undefined')
   })
 
   it.each(vehicles.map((v) => [v.folderName]))('%s renders every required input as "not entered", never $0.00', async (folder) => {
