@@ -2,13 +2,43 @@
 // sharp resize options: https://sharp.pixelplumbing.com/api-resize
 import sharp from 'sharp'
 
-/** The only widths the photo route will produce (bounded cache keys / CPU). */
-export const PHOTO_WIDTHS = [200, 400, 800, 1600] as const
+/**
+ * The only widths the photo route will produce (bounded cache keys / CPU).
+ * 300 exists so ~192px gallery tiles (440/640px viewports) get a candidate
+ * within 2x of their rendered width (400/192 = 2.08 was too big).
+ */
+export const PHOTO_WIDTHS = [200, 300, 400, 800, 1600] as const
 export type PhotoWidth = (typeof PHOTO_WIDTHS)[number]
 
 export type PhotoFormat = 'webp' | 'jpeg'
 
+/** Browser cache: one year, never revalidate (URLs are content-stable). */
 export const PHOTO_CACHE_CONTROL = 'public, max-age=31536000, immutable'
+
+/**
+ * Vercel CDN caching for the photo Function responses.
+ * Source: https://vercel.com/docs/caching/cdn-cache (last_updated 2026-09-14)
+ * - `max-age` in Cache-Control alone does NOT cache Function responses on
+ *   Vercel's CDN; an s-maxage (or CDN-specific header) is required.
+ * - We use `Vercel-CDN-Cache-Control` rather than `CDN-Cache-Control`: it
+ *   controls only Vercel's cache and is not forwarded to browsers or other
+ *   CDNs, so the browser keeps seeing exactly PHOTO_CACHE_CONTROL. Within it
+ *   `max-age` is the CDN TTL (docs example: 'Vercel-CDN-Cache-Control':
+ *   'max-age=3600'). One year is Vercel's maximum cache time.
+ * - Vercel's cache key already includes Accept, so webp/jpeg variants of a
+ *   resized URL are cached separately (we still send `Vary: Accept`).
+ * Only attach to 200 responses; error responses must not be long-cached.
+ */
+export const PHOTO_CDN_CACHE_HEADER = 'Vercel-CDN-Cache-Control'
+export const PHOTO_CDN_CACHE_CONTROL = 'max-age=31536000'
+
+/** Cache headers shared by every successful (200) photo response. */
+export function photoCacheHeaders(): Record<string, string> {
+  return {
+    'Cache-Control': PHOTO_CACHE_CONTROL,
+    [PHOTO_CDN_CACHE_HEADER]: PHOTO_CDN_CACHE_CONTROL,
+  }
+}
 
 /**
  * Parse the `w` query value. null (absent) -> null; anything that is not an
@@ -43,7 +73,7 @@ export function photoContentType(format: PhotoFormat): string {
 export function resizedPhotoHeaders(format: PhotoFormat): Record<string, string> {
   return {
     'Content-Type': photoContentType(format),
-    'Cache-Control': PHOTO_CACHE_CONTROL,
+    ...photoCacheHeaders(),
     Vary: 'Accept',
   }
 }

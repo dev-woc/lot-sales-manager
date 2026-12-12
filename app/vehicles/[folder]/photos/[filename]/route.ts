@@ -1,8 +1,8 @@
 import { readFile } from 'node:fs/promises'
 import { getPhotoPath } from '../../../../../lib/vehicles'
 import {
-  PHOTO_CACHE_CONTROL,
   parsePhotoWidth,
+  photoCacheHeaders,
   pickPhotoFormat,
   resizePhoto,
   resizedPhotoHeaders,
@@ -12,9 +12,11 @@ import {
 export const runtime = 'nodejs'
 
 /**
- * GET /vehicles/{folder}/photos/{filename}[?w=200|400|800|1600]
+ * GET /vehicles/{folder}/photos/{filename}[?w=200|300|400|800|1600]
  * Without `w`: the original JPEG bytes. With `w`: a downsized webp (if the
  * Accept header lists image/webp) or jpeg, never wider than `w`.
+ * 200s carry long browser + Vercel CDN cache headers (see photoCacheHeaders);
+ * 400/404 responses deliberately carry none.
  */
 export async function GET(
   req: Request,
@@ -43,7 +45,7 @@ export async function GET(
     return new Response(new Uint8Array(file), {
       headers: {
         'Content-Type': 'image/jpeg',
-        'Cache-Control': PHOTO_CACHE_CONTROL,
+        ...photoCacheHeaders(),
       },
     })
   }
