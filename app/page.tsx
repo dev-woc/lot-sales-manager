@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { displayValue } from '../lib/display'
 
 export default function Home() {
@@ -20,6 +21,10 @@ export default function Home() {
         <dt>Vehicles</dt>
         <dd>{displayValue(null)}</dd>
       </dl>
+
+      <p>
+        <Link href="/vehicles">View inventory</Link>
+      </p>
 
       <p className="muted">
         Scope and requirements are defined in <code>docs/PRD.md</code>, the

@@ -1,0 +1,74 @@
+import type { Metadata } from 'next'
+import { notFound } from 'next/navigation'
+import { getAllVehicles, getVehicle, vehicleTitle } from '../../../lib/vehicles'
+import { displayCents, displayValue } from '../../../lib/display'
+
+type Params = { folder: string }
+
+export function generateStaticParams(): Params[] {
+  return getAllVehicles().map((v) => ({ folder: v.folderName }))
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<Params>
+}): Promise<Metadata> {
+  const { folder } = await params
+  const v = getVehicle(folder)
+  if (!v) return {}
+  return { title: vehicleTitle(v) }
+}
+
+export default async function VehiclePage({
+  params,
+}: {
+  params: Promise<Params>
+}) {
+  const { folder } = await params
+  const v = getVehicle(folder)
+  if (!v) notFound()
+
+  const title = vehicleTitle(v)
+  const photos = [...v.photos].sort((a, b) => a.position - b.position)
+  const n = photos.length
+
+  const fields: Array<[string, string, string]> = [
+    ['VIN', 'vin', displayValue(v.vin)],
+    ['Mileage', 'mileage', displayValue(v.mileage)],
+    ['Condition notes', 'condition_notes', displayValue(v.condition_notes)],
+    ['Price', 'price', displayCents(v.price_cents)],
+    ['Purchase price', 'purchase_price', displayCents(v.purchase_price_cents)],
+    ['Auction fee', 'auction_fee', displayCents(v.auction_fee_cents)],
+    ['Transport cost', 'transport_cost', displayCents(v.transport_cost_cents)],
+    ['Recon cost', 'recon_cost', displayCents(v.recon_cost_cents)],
+  ]
+
+  return (
+    <main>
+      <h1>{title}</h1>
+      <section aria-label="Photo gallery">
+        <p className="muted">{`${n} photos`}</p>
+        <div className="gallery">
+          {photos.map((p) => (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              key={p.filename}
+              src={`/vehicles/${folder}/photos/${p.filename}`}
+              alt={`${title} photo ${p.position} of ${n}`}
+              loading="lazy"
+            />
+          ))}
+        </div>
+      </section>
+      <dl>
+        {fields.map(([label, key, value]) => (
+          <div key={key} style={{ display: 'contents' }}>
+            <dt>{label}</dt>
+            <dd data-field={key}>{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </main>
+  )
+}

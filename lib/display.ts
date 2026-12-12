@@ -23,3 +23,17 @@ export function displayValue(v: unknown): string {
   }
   return String(v)
 }
+
+/**
+ * Render an amount in cents as USD. A missing value (`null`/`undefined`) is
+ * `NOT_ENTERED`; a real `0` is a deliberate entry and renders `$0.00`.
+ */
+export function displayCents(v: number | null | undefined): string {
+  if (v === null || v === undefined) {
+    return NOT_ENTERED
+  }
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: 'USD',
+  }).format(v / 100)
+}
