@@ -209,7 +209,7 @@ describe('margin math', () => {
 // cases above probe the same behaviour from several angles; this block is the
 // direct, literal statement of the three rules so a reader can check the
 // acceptance list against the suite without inferring anything.
-describe('WAY-130 acceptance criteria', () => {
+describe('WAY-130 acceptance', () => {
   const FULL: MarginInputs = {
     price_cents: 1000000,
     purchase_price_cents: 500000,
@@ -245,9 +245,16 @@ describe('WAY-130 acceptance criteria', () => {
           expect(allInCostCents(v), `${key} should not affect all-in cost`).toBe(640000)
         } else {
           expect(allInCostCents(v), `all-in cost with ${key} missing`).toBeNull()
+          const costText = displayCents(allInCostCents(v))
+          expect(costText, `all-in cost display with ${key} missing`).toBe('not entered')
+          expect(costText, `all-in cost display with ${key} missing`).not.toContain('$0')
         }
         expect(frontGrossCents(v), `front gross with ${key} missing`).toBeNull()
-        expect(displayCents(frontGrossCents(v))).toBe('not entered')
+        const frontGrossText = displayCents(frontGrossCents(v))
+        expect(frontGrossText, `front gross display with ${key} missing`).toBe('not entered')
+        // Never a rendered "$0"/"$0.00": a missing input must not read as a
+        // real, deliberate entry of zero.
+        expect(frontGrossText, `front gross display with ${key} missing`).not.toContain('$0')
       }
     },
   )
@@ -259,8 +266,13 @@ describe('WAY-130 acceptance criteria', () => {
       ) as unknown as MarginInputs
       expect(allInCostCents(v)).toBeNull()
       expect(frontGrossCents(v)).toBeNull()
-      expect(displayCents(allInCostCents(v))).toBe('not entered')
-      expect(displayCents(frontGrossCents(v))).toBe('not entered')
+      const costText = displayCents(allInCostCents(v))
+      const frontGrossText = displayCents(frontGrossCents(v))
+      expect(costText).toBe('not entered')
+      expect(frontGrossText).toBe('not entered')
+      // The empty state is exactly the placeholder: never a rendered $0.
+      expect(costText).not.toContain('$0')
+      expect(frontGrossText).not.toContain('$0')
     }
   })
 
