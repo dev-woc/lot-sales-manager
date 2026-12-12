@@ -91,6 +91,21 @@ describe('margin math', () => {
     expect(displayCents(frontGrossCents(v))).toBe('not entered')
   })
 
+  it('(c) returns null for both when all fields are undefined', () => {
+    const v: MarginInputs = {
+      price_cents: undefined,
+      purchase_price_cents: undefined,
+      auction_fee_cents: undefined,
+      transport_cost_cents: undefined,
+      recon_cost_cents: undefined,
+      holding_cost_cents: undefined,
+    }
+    expect(allInCostCents(v)).toBeNull()
+    expect(frontGrossCents(v)).toBeNull()
+    expect(displayCents(allInCostCents(v))).toBe('not entered')
+    expect(displayCents(frontGrossCents(v))).toBe('not entered')
+  })
+
   it('allows negative front gross', () => {
     expect(frontGrossCents({ ...full, price_cents: 500000 })).toBe(-120000)
   })
