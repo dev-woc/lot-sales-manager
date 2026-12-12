@@ -69,3 +69,40 @@ describe('home page', () => {
     expect(container.textContent ?? '').not.toContain('$')
   })
 })
+
+describe('home page structure', () => {
+  it('renders exactly one <main> and no header or nav of its own', () => {
+    const { container } = render(<Page />)
+    expect(container.querySelectorAll('main')).toHaveLength(1)
+    expect(container.querySelector('main')).toHaveClass('home')
+    expect(container.querySelector('header')).toBeNull()
+    expect(container.querySelector('nav')).toBeNull()
+  })
+
+  it('is rendered per request so aging is computed against now', async () => {
+    const mod = await import('../app/page')
+    expect(mod.dynamic).toBe('force-dynamic')
+  })
+})
+
+describe('home page with empty inventory', () => {
+  afterEach(() => {
+    vi.doUnmock('../lib/vehicles')
+    vi.resetModules()
+  })
+
+  it('shows "not entered" for missing counts and no stale placeholder text', async () => {
+    vi.resetModules()
+    vi.doMock('../lib/vehicles', () => ({ getAllVehicles: () => [] }))
+    const { default: EmptyPage } = await import('../app/page')
+    const { NOT_ENTERED } = await import('../lib/display')
+    const { container } = render(<EmptyPage />)
+    const text = container.textContent ?? ''
+    expect(stat(container, 'units')).toBe(NOT_ENTERED)
+    expect(text).toMatch(/not entered/i)
+    expect(text).not.toMatch(/not yet loaded/i)
+    expect(text).not.toMatch(/PRD/)
+    expect(text).not.toContain('$')
+    expect(container.querySelector('a[href="/vehicles"]')).not.toBeNull()
+  })
+})
