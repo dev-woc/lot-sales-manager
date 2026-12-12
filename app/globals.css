@@ -76,6 +76,12 @@ dd {
   font-size: 0.9rem;
 }
 
+/* Images never exceed their container (e.g. raw inventory thumbnails at 375px). */
+img {
+  max-width: 100%;
+  height: auto;
+}
+
 a {
   color: inherit;
 }

@@ -7,8 +7,22 @@ vi.mock('next/navigation', () => ({
   usePathname: () => pathname.current,
 }))
 
-import SiteHeader from '../app/SiteHeader'
+import SiteHeader, { isInventoryPath } from '../app/SiteHeader'
 import { metadata } from '../app/layout'
+
+describe('isInventoryPath', () => {
+  it.each([
+    ['/vehicles', true],
+    ['/vehicles/2005-hyundai-santa-fe', true],
+    ['/vehicles/does-not-exist', true],
+    ['/', false],
+    ['/vehiclesfoo', false],
+    ['/some-random-path', false],
+    [null, false],
+  ] as const)('%s -> %s', (path, expected) => {
+    expect(isInventoryPath(path)).toBe(expected)
+  })
+})
 
 function renderAt(path: string) {
   pathname.current = path
