@@ -86,9 +86,26 @@ a {
   gap: 0.5rem;
 }
 
+.gallery a {
+  display: block;
+}
+
+/* Lot photos are 3:4 portrait. A fixed aspect-ratio reserves space for lazy
+   tiles so they don't shift layout as they load (WAY-158). */
 .gallery img {
-  max-width: 100%;
+  display: block;
+  width: 100%;
   height: auto;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  border-radius: 0.25rem;
+}
+
+.thumb {
+  display: block;
+  width: 160px;
+  height: 120px;
+  object-fit: cover;
   border-radius: 0.25rem;
 }
 

@@ -2,6 +2,11 @@ import type { VehicleRecord } from '../../lib/vehicles'
 import { vehicleTitle } from '../../lib/vehicles'
 import { vehicleAging } from '../../lib/aging'
 
+// Thumbnails request resized derivatives via the photo route's `?w=` param
+// (WAY-158) instead of the 3-5 MB originals.
+const photoUrl = (folder: string, filename: string) =>
+  `/vehicles/${folder}/photos/${filename}`
+
 export default function VehicleIndex({
   vehicles,
   asOf,
@@ -17,7 +22,7 @@ export default function VehicleIndex({
         until real per-unit dates are entered.
       </p>
       <ul aria-label="Vehicles">
-        {vehicles.map((v) => {
+        {vehicles.map((v, i) => {
           const title = vehicleTitle(v)
           const { days, bucket } = vehicleAging(v, asOf)
           const first = [...v.photos].sort((a, b) => a.position - b.position)[0]
@@ -26,9 +31,17 @@ export default function VehicleIndex({
               {first && (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
-                  src={`/vehicles/${v.folderName}/photos/${first.filename}`}
+                  className="thumb"
+                  src={`${photoUrl(v.folderName, first.filename)}?w=200`}
+                  srcSet={`${photoUrl(v.folderName, first.filename)}?w=200 200w, ${photoUrl(v.folderName, first.filename)}?w=400 400w`}
+                  sizes="160px"
+                  width={160}
+                  height={120}
                   alt={`${title} thumbnail`}
-                  loading="lazy"
+                  decoding="async"
+                  {...(i === 0
+                    ? { fetchPriority: 'high' as const }
+                    : { loading: 'lazy' as const })}
                 />
               )}
               <a href={`/vehicles/${v.folderName}`}>{title}</a>{' '}

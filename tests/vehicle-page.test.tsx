@@ -25,9 +25,40 @@ describe('vehicle listing page', () => {
     expect(imgs).toHaveLength(n)
     imgs.forEach((img, i) => {
       const nn = String(i + 1).padStart(2, '0')
-      expect(img.getAttribute('src')).toBe(`/vehicles/${folder}/photos/${nn}.jpg`)
+      expect(img.getAttribute('src')).toBe(`/vehicles/${folder}/photos/${nn}.jpg?w=400`)
     })
     expect(getByText(`${n} photos`)).toBeTruthy()
+  })
+
+  it.each(CASES)('%s gallery requests resized derivatives only', async (folder, title, n) => {
+    const { container } = await renderPage(folder)
+    const imgs = [...container.querySelectorAll('section[aria-label="Photo gallery"] img')]
+    expect(imgs).toHaveLength(n)
+    imgs.forEach((img, i) => {
+      const nn = String(i + 1).padStart(2, '0')
+      const base = `/vehicles/${folder}/photos/${nn}.jpg`
+      const srcset = img.getAttribute('srcset') ?? ''
+      expect(srcset).toBe(`${base}?w=400 400w, ${base}?w=800 800w`)
+      for (const candidate of srcset.split(',')) {
+        const url = candidate.trim().split(/\s+/)[0]
+        expect(url).toMatch(/\?w=(400|800)$/)
+      }
+      expect(img.getAttribute('sizes')).toBeTruthy()
+      expect(img.getAttribute('decoding')).toBe('async')
+      expect(img.getAttribute('alt')).toBe(`${title} photo ${i + 1} of ${n}`)
+      if (i === 0) {
+        expect(img.getAttribute('fetchpriority')).toBe('high')
+        expect(img.hasAttribute('loading')).toBe(false)
+      } else {
+        expect(img.getAttribute('loading')).toBe('lazy')
+        expect(img.hasAttribute('fetchpriority')).toBe(false)
+      }
+      const link = img.closest('a')
+      expect(link).not.toBeNull()
+      expect(link!.getAttribute('href')).toBe(`${base}?w=1600`)
+      expect(link!.getAttribute('href')).toMatch(/\?w=1600$/)
+      expect(link!.getAttribute('aria-label')).toBe(`View full size photo ${i + 1} of ${n}`)
+    })
   })
 
   it.each(CASES)('%s shows not entered for all fields', async (folder) => {
@@ -51,7 +82,7 @@ describe('vehicle listing page', () => {
   it.each(CASES)('%s images exist on disk', async (folder) => {
     const { container } = await renderPage(folder)
     for (const img of container.querySelectorAll('img')) {
-      const filename = img.getAttribute('src')!.split('/').pop()!
+      const filename = img.getAttribute('src')!.split('?')[0].split('/').pop()!
       expect(existsSync(join(process.cwd(), 'data-2026-12-08', folder, filename))).toBe(true)
     }
   })

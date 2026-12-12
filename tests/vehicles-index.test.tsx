@@ -27,8 +27,9 @@ describe('VehicleIndex', () => {
       expect(li.textContent).toContain(vehicleTitle(v))
       expect(li.querySelector('a')?.getAttribute('href')).toBe(`/vehicles/${v.folderName}`)
       const src = li.querySelector('img')?.getAttribute('src') ?? ''
-      expect(src).toBe(`/vehicles/${v.folderName}/photos/01.jpg`)
-      expect(existsSync(join(process.cwd(), 'data-2026-12-08', v.folderName, '01.jpg'))).toBe(true)
+      expect(src).toBe(`/vehicles/${v.folderName}/photos/01.jpg?w=200`)
+      const filename = src.split('?')[0].split('/').pop()!
+      expect(existsSync(join(process.cwd(), 'data-2026-12-08', v.folderName, filename))).toBe(true)
       expect(li.querySelector('[data-field="days"]')?.textContent).toBe('3 days')
       expect(li.querySelector('[data-field="bucket"]')?.textContent).toBe('0-30')
     })
@@ -49,6 +50,38 @@ describe('VehicleIndex', () => {
       expect(li.querySelector('[data-field="days"]')?.textContent).toBe(days)
       expect(li.querySelector('[data-field="bucket"]')?.textContent).toBe(bucket)
     }
+  })
+})
+
+describe('VehicleIndex thumbnails', () => {
+  it('request small derivatives with explicit dimensions', () => {
+    const vehicles = getAllVehicles()
+    const { container } = render(
+      <VehicleIndex vehicles={vehicles} asOf={new Date(Date.UTC(2026, 11, 11))} />,
+    )
+    const imgs = [...container.querySelectorAll('li[data-folder] img')]
+    expect(imgs).toHaveLength(9)
+    imgs.forEach((img, i) => {
+      const base = `/vehicles/${vehicles[i].folderName}/photos/01.jpg`
+      const srcset = img.getAttribute('srcset') ?? ''
+      expect(srcset).toBe(`${base}?w=200 200w, ${base}?w=400 400w`)
+      for (const candidate of srcset.split(',')) {
+        const url = candidate.trim().split(/\s+/)[0]
+        expect(url).toMatch(/\?w=(200|400)$/)
+      }
+      expect(img.getAttribute('sizes')).toBe('160px')
+      expect(img.getAttribute('width')).toBe('160')
+      expect(img.getAttribute('height')).toBe('120')
+      expect(img.getAttribute('decoding')).toBe('async')
+      expect(img.classList.contains('thumb')).toBe(true)
+      if (i === 0) {
+        expect(img.getAttribute('fetchpriority')).toBe('high')
+        expect(img.hasAttribute('loading')).toBe(false)
+      } else {
+        expect(img.getAttribute('loading')).toBe('lazy')
+        expect(img.hasAttribute('fetchpriority')).toBe(false)
+      }
+    })
   })
 })
 
