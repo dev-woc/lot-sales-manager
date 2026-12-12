@@ -1,8 +1,9 @@
 // @vitest-environment node
+import { readFileSync } from 'node:fs'
 import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
 import { GET } from '../app/vehicles/[folder]/photos/[filename]/route'
-import { getVehicle } from '../lib/vehicles'
+import { getPhotoPath, getVehicle, getAllVehicles } from '../lib/vehicles'
 import {
   PHOTO_CACHE_CONTROL,
   PHOTO_CDN_CACHE_CONTROL,
@@ -109,6 +110,33 @@ describe('photo route ?w= resize', () => {
     expect(res.status).toBe(200)
     expect(res.headers.get('content-type')).toBe('image/jpeg')
     expect((await body(res)).byteLength).toBe(photo.bytes)
+  })
+})
+
+describe('photo route streamed originals (no w)', () => {
+  // Largest original in the manifest (by the `bytes` column): the one most at
+  // risk of Vercel's 4.5 MB non-streamed response limit.
+  const largest = getAllVehicles()
+    .flatMap((v) => v.photos.map((p) => ({ folder: v.folderName, filename: p.filename, bytes: p.bytes })))
+    .reduce((a, b) => (b.bytes > a.bytes ? b : a))
+
+  it.each([
+    ['01.jpg of ' + FOLDER, FOLDER, '01.jpg'],
+    ['largest manifest photo', largest.folder, largest.filename],
+  ])('%s is streamed byte-identical with content-length', async (_label, folder, filename) => {
+    const onDisk = readFileSync(getPhotoPath(folder, filename)!)
+    const res = await call('', { folder, filename, accept: 'image/webp' })
+    expect(res.status).toBe(200)
+    expect(res.headers.get('content-type')).toBe('image/jpeg')
+    expect(res.headers.get('content-length')).toBe(String(onDisk.byteLength))
+    expect(res.headers.get('vary')).toBeNull()
+    expect(res.body).toBeInstanceOf(ReadableStream)
+    expect((await body(res)).equals(onDisk)).toBe(true)
+  })
+
+  it('the largest photo is over the 4.5 MB buffered-response limit', () => {
+    // Guards the reason for streaming; if this ever fails the data changed.
+    expect(largest.bytes).toBeGreaterThan(4.5 * 1024 * 1024)
   })
 })
 
