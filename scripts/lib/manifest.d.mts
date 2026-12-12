@@ -25,6 +25,7 @@ export interface VehicleRecord extends ManifestVehicle {
   auction_fee_cents: null
   transport_cost_cents: null
   recon_cost_cents: null
+  holding_cost_cents: null
 }
 
 export function parseFolderName(folder: string): ParsedFolder

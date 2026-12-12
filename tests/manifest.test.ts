@@ -71,6 +71,7 @@ describe('real manifest', () => {
         'auction_fee_cents',
         'transport_cost_cents',
         'recon_cost_cents',
+        'holding_cost_cents',
       ] as const) {
         expect(r[k], k).toBeNull()
       }
