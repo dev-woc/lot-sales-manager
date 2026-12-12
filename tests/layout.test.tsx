@@ -8,7 +8,8 @@ vi.mock('next/navigation', () => ({
 }))
 
 import SiteHeader, { isInventoryPath } from '../app/SiteHeader'
-import { metadata } from '../app/layout'
+import { renderToStaticMarkup } from 'react-dom/server'
+import RootLayout, { metadata } from '../app/layout'
 
 describe('isInventoryPath', () => {
   it.each([
@@ -80,5 +81,30 @@ describe('root layout metadata', () => {
       template: '%s · Lot Sales Manager',
     })
     expect(metadata.description).toBeTruthy()
+  })
+
+  it('separates the page title with U+00B7 middle dot', () => {
+    const title = metadata.title as { template: string }
+    expect(title.template.charCodeAt(3)).toBe(0x00b7)
+    expect(title.template.replace('%s', 'Inventory')).toBe('Inventory \u00b7 Lot Sales Manager')
+  })
+})
+
+describe('root layout', () => {
+  it('renders the header, skip link and a focusable #content wrapper around children', () => {
+    pathname.current = '/'
+    const html = renderToStaticMarkup(
+      <RootLayout>
+        <p>child</p>
+      </RootLayout>,
+    )
+    const doc = new DOMParser().parseFromString(html, 'text/html')
+    const content = doc.getElementById('content')
+    expect(content).not.toBeNull()
+    expect(content?.getAttribute('tabindex')).toBe('-1')
+    expect(content?.textContent).toBe('child')
+    expect(doc.querySelector('a.skip-link')?.getAttribute('href')).toBe('#content')
+    expect(doc.querySelector('header.site-header nav a.site-name')?.getAttribute('href')).toBe('/')
+    expect(doc.querySelector('html')?.getAttribute('lang')).toBe('en')
   })
 })

@@ -30,6 +30,20 @@ describe('home page', () => {
     const text = container.textContent ?? ''
     expect(text).not.toMatch(/not yet loaded/i)
     expect(text).not.toMatch(/PRD/)
+    expect(text).not.toContain('docs/PRD.md')
+    expect(text).not.toMatch(/Inventory data not yet loaded/i)
+    expect(text).not.toMatch(/No vehicle records have been loaded/i)
+    expect(text).not.toMatch(/Vehicles: not entered/i)
+    expect(text).not.toMatch(/not entered/i)
+  })
+
+  it('per-bucket counts sum to the total units on lot', () => {
+    const { container } = render(<Page />)
+    const buckets = ['0-30', '31-45', '46-60', '60+'].map((b) =>
+      Number(stat(container, `bucket-${b}`)),
+    )
+    buckets.forEach((n) => expect(Number.isInteger(n)).toBe(true))
+    expect(buckets.reduce((a, b) => a + b, 0)).toBe(getAllVehicles().length)
   })
 
   it('counts all units in 0-30 shortly after intake, with real zeros elsewhere', () => {
@@ -52,6 +66,9 @@ describe('home page', () => {
 
   it('reports how many units have a price entered', () => {
     const { container } = render(<Page />)
+    const all = getAllVehicles()
+    const priced = all.filter((v) => v.price_cents !== null).length
+    expect(stat(container, 'priced')).toBe(`${priced} of ${all.length}`)
     expect(stat(container, 'priced')).toBe('0 of 9')
   })
 

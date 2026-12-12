@@ -13,6 +13,17 @@ describe('not-found pages', () => {
     expect(container.querySelector('a[href="/vehicles"]')).not.toBeNull()
   })
 
+  it.each([
+    ['root', NotFound],
+    ['vehicle', VehicleNotFound],
+  ] as const)('%s not-found is styled with .not-found and a .button-link to /vehicles', (_n, Component) => {
+    const { container } = render(<Component />)
+    const wrapper = container.querySelector('.not-found')
+    expect(wrapper).not.toBeNull()
+    const button = wrapper?.querySelector('a.button-link')
+    expect(button?.getAttribute('href')).toBe('/vehicles')
+  })
+
   it('root not-found title contains "Not found"', () => {
     expect(metadata.title).toBe('Not found')
   })
