@@ -182,6 +182,7 @@ deviate:
    — DONE (app/vehicles/page.tsx + lib/aging.ts; intake date is a shared placeholder 2026-12-08 for all 9 units until Jordan supplies per-unit dates)
 5. Cost/margin fields + "not entered" handling: all-in cost inputs,
    front gross calc, correct empty-state rendering.
+   — DONE (lib/margin.ts + all-in cost / front gross on app/vehicles/[folder]/page.tsx; any missing input renders "not entered"; holding cost deferred until a column exists)
 6. Status report generator: a script/endpoint that produces the
    #lot-sales-manager status format (blocking decisions, aging,
    pipeline, next three actions).
