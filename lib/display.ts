@@ -56,8 +56,6 @@ const WHOLE_DOLLARS = new Intl.NumberFormat('en-US', {
   maximumFractionDigits: 0,
 })
 
-const WHOLE_NUMBER = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 })
-
 const GROUPED_NUMBER = new Intl.NumberFormat('en-US')
 
 /** True when `v` is missing or non-finite, i.e. must render as `NOT_ENTERED`. */
@@ -76,7 +74,9 @@ export function displayMileage(v: number | null | undefined): string {
   if (isMissingNumber(v)) {
     return NOT_ENTERED
   }
-  return WHOLE_NUMBER.format(Math.round(v) || 0) + ' mi'
+  // Round first, then group with the plain en-US formatter. `|| 0` normalises
+  // the `-0` that Math.round yields for small negatives.
+  return GROUPED_NUMBER.format(Math.round(v) || 0) + ' mi'
 }
 
 /**
@@ -93,7 +93,11 @@ export function displayDollars(cents: number | null | undefined): string {
     return NOT_ENTERED
   }
   const dollars = Math.round(cents / 100) || 0
-  return WHOLE_DOLLARS.format(dollars)
+  // Format the magnitude and prepend an ASCII hyphen-minus ourselves so the
+  // output is `-$500` regardless of ICU version / locale data (never `($500)`
+  // accounting style, never a Unicode minus U+2212, never `$-500`).
+  const magnitude = WHOLE_DOLLARS.format(Math.abs(dollars))
+  return dollars < 0 ? `-${magnitude}` : magnitude
 }
 
 /**
