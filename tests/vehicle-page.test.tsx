@@ -1,9 +1,10 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { render } from '@testing-library/react'
+import { render, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import VehiclePage, { generateStaticParams } from '../app/vehicles/[folder]/page'
+import VehiclePage, { dynamic, generateStaticParams } from '../app/vehicles/[folder]/page'
 import { GET } from '../app/vehicles/[folder]/photos/[filename]/route'
+import { vehicleAging } from '../lib/aging'
 import { displayCents } from '../lib/display'
 import { getAllVehicles, getVehicle } from '../lib/vehicles'
 
@@ -56,8 +57,77 @@ describe('vehicle listing page', () => {
     }
   })
 
+  it.each(CASES)('%s links back to the inventory', async (folder) => {
+    const { getByRole } = await renderPage(folder)
+    const nav = getByRole('navigation', { name: 'Breadcrumb' })
+    const link = within(nav).getByRole('link', { name: /Inventory/ })
+    expect(link.getAttribute('href')).toBe('/vehicles')
+  })
+
+  it.each(CASES)('%s gallery has n named thumbnail buttons', async (folder, _title, n) => {
+    const { container } = await renderPage(folder)
+    const section = container.querySelector<HTMLElement>('section[aria-label="Photo gallery"]')!
+    expect(section).not.toBeNull()
+    expect(section.querySelectorAll('button')).toHaveLength(n)
+    const buttons = within(section).getAllByRole('button', { name: /^View photo \d+ of \d+$/ })
+    expect(buttons).toHaveLength(n)
+    buttons.forEach((b, i) => {
+      expect(b).toHaveAccessibleName(`View photo ${i + 1} of ${n}`)
+    })
+  })
+
+  it.each(CASES)('%s hero photo is photo 1, outside the gallery', async (folder, title, n) => {
+    const { container } = await renderPage(folder)
+    const hero = container.querySelector('img.hero-img')!
+    expect(hero).not.toBeNull()
+    expect(hero.getAttribute('src')).toBe(`/vehicles/${folder}/photos/01.jpg`)
+    expect(hero.getAttribute('alt')).toBe(`${title} photo 1 of ${n}`)
+    expect(hero.getAttribute('loading')).toBeNull()
+    expect(hero.closest('section[aria-label="Photo gallery"]')).toBeNull()
+  })
+
+  it.each(CASES)('%s key facts panel shows price, mileage, vin, days and bucket', async (folder) => {
+    const { getByRole } = await renderPage(folder)
+    const aside = getByRole('complementary', { name: 'Key facts' })
+    const facts = [...aside.querySelectorAll('dd[data-fact]')]
+    expect(facts.map((dd) => dd.getAttribute('data-fact'))).toEqual([
+      'price',
+      'mileage',
+      'vin',
+      'days',
+      'bucket',
+    ])
+    expect(aside.querySelector('dd[data-fact="price"]')?.textContent).toBe('not entered')
+    expect(aside.querySelector('dd[data-fact="mileage"]')?.textContent).toBe('not entered')
+    expect(aside.querySelector('dd[data-fact="vin"]')?.textContent).toBe('not entered')
+    const { days, bucket } = vehicleAging(getVehicle(folder)!, new Date())
+    expect(aside.querySelector('dd[data-fact="days"]')?.textContent).toBe(`${days} days`)
+    expect(aside.querySelector('dd[data-fact="bucket"]')?.textContent).toBe(bucket)
+    // Facts must not reuse data-field (other tests count exactly 9 of those).
+    expect(aside.querySelectorAll('[data-field]')).toHaveLength(0)
+  })
+
+  it.each(CASES)('%s facts panel comes before the gallery', async (folder) => {
+    const { container, getByRole } = await renderPage(folder)
+    const aside = getByRole('complementary', { name: 'Key facts' })
+    const gallery = container.querySelector('section[aria-label="Photo gallery"]')!
+    expect(
+      aside.compareDocumentPosition(gallery) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+  })
+
+  it.each(CASES)('%s has no inline styles on dl rows', async (folder) => {
+    const { container } = await renderPage(folder)
+    expect(container.querySelectorAll('dl [style]')).toHaveLength(0)
+    expect(container.querySelectorAll('dl .dl-row').length).toBeGreaterThan(0)
+  })
+
   it('rejects for an unknown folder', async () => {
     await expect(renderPage('9999-fake-car')).rejects.toThrow()
+  })
+
+  it('renders dynamically (days on lot depends on now)', () => {
+    expect(dynamic).toBe('force-dynamic')
   })
 
   it('generateStaticParams returns all 9 folders', async () => {
