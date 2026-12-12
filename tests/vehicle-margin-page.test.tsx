@@ -20,6 +20,21 @@ const REQUIRED_INPUT_FIELDS = [
   'holding_cost',
 ]
 
+// Every `dd[data-field]` the vehicle page renders, in render order. Holding
+// cost is the 5th required all-in cost input (WAY-130) and renders last, after
+// recon cost.
+const ALL_FIELD_KEYS = [
+  'vin',
+  'mileage',
+  'condition_notes',
+  'price',
+  'purchase_price',
+  'auction_fee',
+  'transport_cost',
+  'recon_cost',
+  'holding_cost',
+]
+
 const CALC_FIELDS = ['all_in_cost', 'front_gross']
 
 describe('vehicle page margin rows', () => {
@@ -40,7 +55,11 @@ describe('vehicle page margin rows', () => {
       expect(dd!.textContent).not.toMatch(/\d/)
     }
 
-    expect(container.querySelectorAll('dd[data-field]')).toHaveLength(9)
+    const dds = [...container.querySelectorAll('dd[data-field]')]
+    expect(dds).toHaveLength(9)
+    // The page's field list must match exactly, and in order: a new or
+    // reordered row has to be reflected here deliberately.
+    expect(dds.map((dd) => dd.getAttribute('data-field'))).toEqual(ALL_FIELD_KEYS)
   })
 
   it.each(vehicles.map((v) => [v.folderName]))('%s renders holding cost as "not entered", never a derived amount', async (folder) => {
