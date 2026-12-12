@@ -60,6 +60,14 @@ describe('vehicle page margin rows', () => {
     // The page's field list must match exactly, and in order: a new or
     // reordered row has to be reflected here deliberately.
     expect(dds.map((dd) => dd.getAttribute('data-field'))).toEqual(ALL_FIELD_KEYS)
+
+    // With every input missing, no amount is fabricated anywhere on the page:
+    // no currency at all, and no leaked null/undefined.
+    const text = container.textContent ?? ''
+    expect(text).not.toContain('$')
+    expect(text).not.toMatch(/\$\s?\d/)
+    expect(text).not.toContain('null')
+    expect(text).not.toContain('undefined')
   })
 
   it.each(vehicles.map((v) => [v.folderName]))('%s renders holding cost as "not entered", never a derived amount', async (folder) => {
