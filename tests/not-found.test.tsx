@@ -1,7 +1,7 @@
 import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import NotFound, { metadata } from '../app/not-found'
-import VehicleNotFound from '../app/vehicles/[folder]/not-found'
+import VehicleNotFound, * as vehicleNotFoundModule from '../app/vehicles/[folder]/not-found'
 
 describe('not-found pages', () => {
   it.each([
@@ -14,6 +14,11 @@ describe('not-found pages', () => {
   })
 
   it('root not-found title contains "Not found"', () => {
-    expect(String(metadata.title)).toContain('Not found')
+    expect(metadata.title).toBe('Not found')
+  })
+
+  it('nested vehicle not-found has no metadata export (Next 16 supports it only at the root)', () => {
+    expect(Object.keys(vehicleNotFoundModule)).not.toContain('metadata')
+    expect(Object.keys(vehicleNotFoundModule)).not.toContain('generateMetadata')
   })
 })
