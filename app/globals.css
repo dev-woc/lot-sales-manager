@@ -242,22 +242,6 @@ main.inventory {
   font-size: 0.9rem;
 }
 
-.aging-badge {
-  display: inline-block;
-  padding: 0.1rem 0.5rem;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  font-size: 0.8rem;
-  white-space: nowrap;
-}
-
-/* The badge holds an inner [data-field="bucket"] span plus a trailing
-   " days" text node; keep both on one line inside a single pill. */
-.aging-badge [data-field="bucket"] {
-  display: inline;
-  white-space: inherit;
-}
-
 /* "On lot: N days" line: muted meta styling, never split mid-phrase. */
 .vehicle-card-days {
   color: var(--muted);
@@ -267,18 +251,6 @@ main.inventory {
 
 .vehicle-card-meta .vehicle-card-days {
   font-size: inherit;
-}
-
-.vehicle-card-days [data-field="days"] {
-  color: var(--foreground);
-}
-
-.aging-badge[data-bucket="46-60"] {
-  border-color: #c9a227;
-}
-
-.aging-badge[data-bucket="60+"] {
-  border-color: #c0392b;
 }
 
 @media (max-width: 40rem) {
@@ -306,6 +278,75 @@ main.inventory {
   .vehicle-card-link > .vehicle-card-days {
     grid-column: 2;
     min-width: 0;
+  }
+}
+
+/* Aging badge (WAY-161; base pill shape shared with the WAY-157 card meta).
+   The text label ("0-30 days" etc.) is always present, so tone color is
+   never the only signal. Only badge/loss selectors live here, so nothing
+   below touches the .vehicle-thumb sizing above. */
+.aging-badge {
+  display: inline-block;
+  padding: 0.05rem 0.45rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 0.85em;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.aging-badge--fresh {
+  color: var(--muted);
+  background: transparent;
+  border-color: var(--border);
+}
+
+.aging-badge--amber {
+  color: #92400e;
+  background: #fef3c7;
+  border-color: #fcd34d;
+}
+
+.aging-badge--orange {
+  color: #9a3412;
+  background: #ffedd5;
+  border-color: #fdba74;
+}
+
+.aging-badge--red {
+  color: #991b1b;
+  background: #fee2e2;
+  border-color: #fca5a5;
+}
+
+/* Negative front gross. */
+.loss {
+  color: #b91c1c;
+  font-weight: 600;
+}
+
+@media (prefers-color-scheme: dark) {
+  .aging-badge--amber {
+    color: #fde68a;
+    background: #451a03;
+    border-color: #92400e;
+  }
+
+  .aging-badge--orange {
+    color: #fed7aa;
+    background: #431407;
+    border-color: #9a3412;
+  }
+
+  .aging-badge--red {
+    color: #fecaca;
+    background: #450a0a;
+    border-color: #991b1b;
+  }
+
+  .loss {
+    color: #f87171;
   }
 }
 

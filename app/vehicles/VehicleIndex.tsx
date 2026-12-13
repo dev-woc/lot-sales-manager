@@ -1,7 +1,9 @@
 import type { VehicleRecord } from '../../lib/vehicles'
 import { vehicleTitle } from '../../lib/vehicles'
-import { formatDays, vehicleAging } from '../../lib/aging'
+import { vehicleAging } from '../../lib/aging'
+import { pluralize } from '../../lib/display'
 import { THUMB_SIZES, THUMB_WIDTHS, photoSrcSet, photoUrl } from '../../lib/photo-src'
+import AgingBadge from './AgingBadge'
 
 export default function VehicleIndex({
   vehicles,
@@ -47,16 +49,10 @@ export default function VehicleIndex({
                   {title}
                 </span>
                 <span className="vehicle-card-meta">
-                  <span className="vehicle-card-days">
-                    On lot: <span data-field="days">{formatDays(days)}</span>
+                  <span className="vehicle-card-days" data-field="days">
+                    {`On lot: ${pluralize(days, 'day')}`}
                   </span>
-                  <span
-                    className="aging-badge"
-                    data-bucket={bucket}
-                    aria-label={`Aging bucket: ${bucket} days`}
-                  >
-                    <span data-field="bucket">{bucket}</span> days
-                  </span>
+                  <AgingBadge bucket={bucket} data-field="bucket" data-bucket={bucket} />
                 </span>
               </a>
             </li>

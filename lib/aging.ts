@@ -1,5 +1,6 @@
 // Pure aging helpers: no I/O and no Date.now(); callers pass `asOf`.
 import type { VehicleRecord } from './vehicles'
+import { pluralize } from './display'
 
 /**
  * PLACEHOLDER shared by ALL units. This is the `data-2026-12-08` photo
@@ -57,6 +58,7 @@ export function vehicleAging(
   return { intakeDate: PLACEHOLDER_INTAKE_DATE, days, bucket: agingBucket(days) }
 }
 
+/** Thin wrapper kept for existing callers; `pluralize` is the source of truth. */
 export function formatDays(n: number): string {
-  return n === 1 ? '1 day' : `${n} days`
+  return pluralize(n, 'day')
 }

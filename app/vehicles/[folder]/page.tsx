@@ -1,11 +1,19 @@
 import type { Metadata } from 'next'
+import type { ReactNode } from 'react'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { getAllVehicles, getVehicle, vehicleTitle } from '../../../lib/vehicles'
-import { displayCents, displayValue } from '../../../lib/display'
+import {
+  displayDollars,
+  displayFrontGross,
+  displayMileage,
+  displayValue,
+  pluralize,
+} from '../../../lib/display'
 import { allInCostCents, frontGrossCents } from '../../../lib/margin'
 import { vehicleAging } from '../../../lib/aging'
 import PhotoGallery from './PhotoGallery'
+import AgingBadge from '../AgingBadge'
 
 // Allowed `?w=` widths of the photo route (mirrors PHOTO_WIDTHS in
 // lib/photo-resize.ts, which is server-only/sharp and must not be imported here).
@@ -67,24 +75,33 @@ export default async function VehiclePage({
     widths.map((w) => `${photoSrc(filename, w)} ${w}w`).join(', ')
   const { days, bucket } = vehicleAging(v, new Date())
 
-  const facts: Array<[string, string, string]> = [
-    ['Price', 'price', displayCents(v.price_cents)],
-    ['Mileage', 'mileage', displayValue(v.mileage)],
+  const facts: Array<[string, string, ReactNode]> = [
+    ['Price', 'price', displayDollars(v.price_cents)],
+    ['Mileage', 'mileage', displayMileage(v.mileage)],
     ['VIN', 'vin', displayValue(v.vin)],
-    ['Days on lot', 'days', `${days} days`],
-    ['Aging bucket', 'bucket', bucket],
+    [
+      'On lot',
+      'on_lot',
+      <>
+        <span data-fact="days">{pluralize(days, 'day')}</span> (
+        <AgingBadge bucket={bucket} data-fact="bucket" />)
+      </>,
+    ],
   ]
+
+  const fg = frontGrossCents(v)
+  const isLoss = fg !== null && fg < 0
 
   const fields: Array<[string, string, string]> = [
     ['VIN', 'vin', displayValue(v.vin)],
-    ['Mileage', 'mileage', displayValue(v.mileage)],
+    ['Mileage', 'mileage', displayMileage(v.mileage)],
     ['Condition notes', 'condition_notes', displayValue(v.condition_notes)],
-    ['Price', 'price', displayCents(v.price_cents)],
-    ['Purchase price', 'purchase_price', displayCents(v.purchase_price_cents)],
-    ['Auction fee', 'auction_fee', displayCents(v.auction_fee_cents)],
-    ['Transport cost', 'transport_cost', displayCents(v.transport_cost_cents)],
-    ['Recon cost', 'recon_cost', displayCents(v.recon_cost_cents)],
-    ['Holding cost', 'holding_cost', displayCents(v.holding_cost_cents)],
+    ['Price', 'price', displayDollars(v.price_cents)],
+    ['Purchase price', 'purchase_price', displayDollars(v.purchase_price_cents)],
+    ['Auction fee', 'auction_fee', displayDollars(v.auction_fee_cents)],
+    ['Transport cost', 'transport_cost', displayDollars(v.transport_cost_cents)],
+    ['Recon cost', 'recon_cost', displayDollars(v.recon_cost_cents)],
+    ['Holding cost', 'holding_cost', displayDollars(v.holding_cost_cents)],
   ]
 
   return (
@@ -138,8 +155,17 @@ export default async function VehiclePage({
         ))}
       </dl>
       <dl aria-label="Margin">
-        <div className="dl-row"><dt>All-in cost</dt><dd data-calc="all_in_cost">{displayCents(allInCostCents(v))}</dd></div>
-        <div className="dl-row"><dt>Front gross</dt><dd data-calc="front_gross">{displayCents(frontGrossCents(v))}</dd></div>
+        <div className="dl-row"><dt>All-in cost</dt><dd data-calc="all_in_cost">{displayDollars(allInCostCents(v))}</dd></div>
+        <div className="dl-row">
+          <dt>Front gross</dt>
+          <dd
+            data-calc="front_gross"
+            className={isLoss ? 'loss' : undefined}
+            data-loss={isLoss ? 'true' : undefined}
+          >
+            {displayFrontGross(fg)}
+          </dd>
+        </div>
       </dl>
       <p className="muted">
         All-in cost = purchase price + auction fee + transport cost + recon

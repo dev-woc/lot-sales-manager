@@ -31,8 +31,14 @@ describe('VehicleIndex', () => {
       const src = li.querySelector('img')?.getAttribute('src') ?? ''
       expect(src).toBe(`/vehicles/${v.folderName}/photos/01.jpg?w=400`)
       expect(existsSync(join(process.cwd(), 'data-2026-12-08', v.folderName, '01.jpg'))).toBe(true)
-      expect(li.querySelector('[data-field="days"]')?.textContent).toBe('3 days')
-      expect(li.querySelector('[data-field="bucket"]')?.textContent).toBe('0-30')
+      expect(li.querySelector('[data-field="days"]')?.textContent).toBe('On lot: 3 days')
+      const badge = li.querySelector('[data-field="bucket"]')!
+      expect(badge.textContent).toBe('0-30 days')
+      expect(badge.classList.contains('aging-badge')).toBe(true)
+      expect(badge.getAttribute('data-tone')).toBe('fresh')
+      expect(li.textContent).toBe(`${vehicleTitle(v)}On lot: 3 days0-30 days`)
+      // Bucket text is always labelled with "days"; never a bare "0-30".
+      expect(li.textContent).not.toMatch(/0-30(?! days)/)
     })
     const text = container.textContent ?? ''
     expect(text).not.toContain('$')
@@ -41,15 +47,23 @@ describe('VehicleIndex', () => {
   })
 
   it.each([
-    [new Date(Date.UTC(2027, 0, 22)), '45 days', '31-45'],
-    [new Date(Date.UTC(2027, 1, 7)), '61 days', '60+'],
-  ])('asOf %s shows %s / %s', (asOf, days, bucket) => {
+    // 2026-12-08 is the shared placeholder intake date.
+    [new Date(Date.UTC(2026, 11, 8)), 'On lot: 0 days', '0-30 days', 'fresh'],
+    [new Date(Date.UTC(2026, 11, 9)), 'On lot: 1 day', '0-30 days', 'fresh'],
+    [new Date(Date.UTC(2027, 0, 22)), 'On lot: 45 days', '31-45 days', 'amber'],
+    [new Date(Date.UTC(2027, 0, 23)), 'On lot: 46 days', '46-60 days', 'orange'],
+    [new Date(Date.UTC(2027, 1, 7)), 'On lot: 61 days', '60+ days', 'red'],
+  ])('asOf %s shows %s / %s', (asOf, days, bucket, tone) => {
     const { container } = render(<VehicleIndex vehicles={getAllVehicles()} asOf={asOf} />)
     const lis = items(container)
     expect(lis).toHaveLength(9)
     for (const li of lis) {
       expect(li.querySelector('[data-field="days"]')?.textContent).toBe(days)
-      expect(li.querySelector('[data-field="bucket"]')?.textContent).toBe(bucket)
+      const badge = li.querySelector('[data-field="bucket"]')!
+      expect(badge.textContent).toBe(bucket)
+      expect(badge.classList.contains('aging-badge')).toBe(true)
+      expect(badge.classList.contains(`aging-badge--${tone}`)).toBe(true)
+      expect(badge.getAttribute('data-tone')).toBe(tone)
     }
   })
 })
@@ -120,6 +134,7 @@ describe('VehicleIndex card grid (WAY-157)', () => {
       const badge = li.querySelector('.aging-badge')
       expect(badge?.textContent).toBe('0-30 days')
       expect(badge?.getAttribute('data-bucket')).toBe('0-30')
+      expect(badge?.getAttribute('data-field')).toBe('bucket')
     }
   })
 
@@ -135,23 +150,25 @@ describe('VehicleIndex card grid (WAY-157)', () => {
     const lis = items(container)
     expect(lis).toHaveLength(9)
     for (const li of lis) {
-      expect(li.querySelector('[data-field="days"]')?.textContent).toBe(expected)
+      expect(li.querySelector('[data-field="days"]')?.textContent).toBe(`On lot: ${expected}`)
     }
     if (expected === '1 day') {
       expect(container.textContent ?? '').not.toContain('1 days')
     }
   })
 
-  it('badge " days" suffix sits inside .aging-badge but outside the bucket span', () => {
+  it('the aging badge is a single labelled pill inside the card meta', () => {
     const { container } = render(<VehicleIndex vehicles={getAllVehicles()} asOf={asOf} />)
     for (const li of items(container)) {
-      const badge = li.querySelector('.aging-badge')!
-      const bucket = badge.querySelector('[data-field="bucket"]')!
-      expect(bucket.textContent).toBe('0-30')
-      const after = bucket.nextSibling
-      expect(after?.nodeType).toBe(3)
-      expect(after?.textContent).toBe(' days')
+      const badges = li.querySelectorAll('.aging-badge')
+      expect(badges).toHaveLength(1)
+      const badge = badges[0]
+      expect(badge.matches('[data-field="bucket"]')).toBe(true)
+      expect(badge.children).toHaveLength(0)
       expect(badge.textContent).toBe('0-30 days')
+      expect(badge.closest('.vehicle-card-meta')).not.toBeNull()
+      const days = li.querySelector('[data-field="days"]')!
+      expect(days.closest('.vehicle-card-meta')).toBe(badge.closest('.vehicle-card-meta'))
     }
   })
 
@@ -311,7 +328,8 @@ describe('/vehicles page', () => {
     const lis = items(container)
     expect(lis).toHaveLength(9)
     for (const li of lis) {
-      expect(li.querySelector('[data-field="bucket"]')?.textContent).toBe('46-60')
+      expect(li.querySelector('[data-field="bucket"]')?.textContent).toBe('46-60 days')
+      expect(li.querySelector('[data-field="days"]')?.textContent).toBe('On lot: 46 days')
     }
     vi.useRealTimers()
   })
