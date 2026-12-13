@@ -1,7 +1,9 @@
 // Pure status-report formatter: no Date.now(), no file I/O. Callers pass `asOf`.
 import { PLACEHOLDER_INTAKE_DATE, vehicleAging } from './aging'
 import type { AgingBucket } from './aging'
+import { NOT_ENTERED } from './display'
 import { allInCostCents } from './margin'
+import type { CostInputs } from './margin'
 import type { VehicleRecord } from './vehicles'
 
 export type PrdDecision = { id: string; label: string; prdQuote: string }
@@ -57,6 +59,37 @@ export function agingBucketCounts(
   return counts
 }
 
+/** Fields the status report tracks; loose types so a real `0` can be tested. */
+export type FieldEntryInput = CostInputs & {
+  vin: unknown
+  mileage: unknown
+  price_cents: unknown
+  condition_notes: unknown
+}
+
+export type FieldEntryCount = { field: string; entered: number; notEntered: number }
+
+// Same rule as displayValue in lib/display.ts: null/undefined/'' are missing,
+// a real 0 is an entered value.
+function hasValue(v: unknown): boolean {
+  return v !== null && v !== undefined && v !== ''
+}
+
+const TRACKED_FIELDS: { field: string; isEntered: (v: FieldEntryInput) => boolean }[] = [
+  { field: 'VIN', isEntered: (v) => hasValue(v.vin) },
+  { field: 'Mileage', isEntered: (v) => hasValue(v.mileage) },
+  { field: 'Price', isEntered: (v) => hasValue(v.price_cents) },
+  { field: 'Cost (all-in)', isEntered: (v) => allInCostCents(v) !== null },
+  { field: 'Condition', isEntered: (v) => hasValue(v.condition_notes) },
+]
+
+export function fieldEntryCounts(vehicles: FieldEntryInput[]): FieldEntryCount[] {
+  return TRACKED_FIELDS.map(({ field, isEntered }) => {
+    const entered = vehicles.filter(isEntered).length
+    return { field, entered, notEntered: vehicles.length - entered }
+  })
+}
+
 export const PRODUCTION_URL = 'https://lot-sales-manager.vercel.app'
 
 export type DeployStatus = { deployed: true; url: string; source: 'vercel-env' | 'recorded' }
@@ -87,6 +120,7 @@ export function generateStatusReport({
   const counts = agingBucketCounts(vehicles, asOf)
   const priced = vehicles.filter((v) => v.price_cents !== null && v.price_cents !== undefined).length
   const costed = vehicles.filter((v) => allInCostCents(v) !== null).length
+  const photos = vehicles.reduce((sum, v) => sum + v.photos.length, 0)
   const lines = [
     `**Lot Sales Manager status — ${asOf.toISOString().slice(0, 10)}**`,
     `Inventory: ${n} units`,
@@ -100,6 +134,14 @@ export function generateStatusReport({
       (deploy.source === 'vercel-env'
         ? ' — live (Vercel production env)'
         : ' — recorded 2026-12-12 (PR #7, WAY-132); not live-checked'),
+    'Real numbers (from data):',
+    `- units: ${n}`,
+    `- aging buckets: ${BUCKETS.map((b) => `${b} ${counts[b]}`).join(', ')}`,
+    `- photos: ${photos} across ${n} units`,
+    'Not entered (per field):',
+    ...fieldEntryCounts(vehicles).map(
+      (f) => `- ${f.field}: ${NOT_ENTERED} for ${f.notEntered}/${n} units (entered ${f.entered}/${n})`,
+    ),
     'Blocking decisions (TBD Jordan):',
     ...PRD_BLOCKING_DECISIONS.map((d) => `- ${d.label}`),
     'Resolved (PRD §3, 2026-12-11):',
