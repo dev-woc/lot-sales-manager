@@ -72,6 +72,12 @@ dd {
   font-size: 0.9rem;
 }
 
+/* Images never exceed their container (e.g. raw inventory thumbnails at 375px). */
+img {
+  max-width: 100%;
+  height: auto;
+}
+
 a {
   color: inherit;
 }
@@ -342,4 +348,108 @@ main.inventory {
   .loss {
     color: #f87171;
   }
+}
+
+/* Site shell: skip link + shared header (WAY-160) */
+.skip-link {
+  position: absolute;
+  left: 0.5rem;
+  top: 0.5rem;
+  z-index: 100;
+  padding: 0.5rem 1rem;
+  color: var(--foreground);
+  background: var(--background);
+  border: 2px solid currentColor;
+  border-radius: 0.25rem;
+  transform: translateY(-200%);
+}
+
+.skip-link:focus {
+  transform: none;
+}
+
+/* The skip-link target is focusable only programmatically; no ring needed. */
+#content:focus {
+  outline: none;
+}
+
+.site-header {
+  border-bottom: 1px solid var(--border);
+}
+
+.site-header nav {
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: 0.25rem 1.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1.5rem;
+}
+
+/* Align the header with the wider inventory list (WAY-157). */
+body:has(main.inventory) .site-header nav {
+  max-width: 60rem;
+}
+
+/* Align the header with the wider vehicle detail layout. */
+body:has(main.vehicle-detail) .site-header nav {
+  max-width: 72rem;
+}
+
+@media (max-width: 767px) {
+  body:has(main.vehicle-detail) .site-header nav {
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+}
+
+.site-header a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--muted);
+  text-decoration: none;
+  text-underline-offset: 0.3em;
+  text-decoration-thickness: 2px;
+}
+
+.site-header a.site-name {
+  margin-right: auto;
+  color: var(--foreground);
+  font-weight: 600;
+}
+
+.site-header a:hover {
+  color: var(--foreground);
+  text-decoration-line: underline;
+}
+
+.site-header a[aria-current="page"] {
+  color: var(--foreground);
+  font-weight: 700;
+  text-decoration-line: underline;
+}
+
+.site-header a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+/* 404 pages */
+.not-found .button-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 1rem;
+  margin-top: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.not-found .button-link:hover {
+  text-decoration: underline;
 }

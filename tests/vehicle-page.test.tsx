@@ -14,6 +14,23 @@ const CASES = [
   ['2005-hyundai-santa-fe', '2005 Hyundai Santa Fe', 8],
 ] as const
 
+/** Every URL an <img> may fetch: src plus each srcset candidate. */
+function imgUrls(img: Element): string[] {
+  return [
+    img.getAttribute('src') ?? '',
+    ...(img.getAttribute('srcset') ?? '')
+      .split(',')
+      .map((c) => c.trim().split(/\s+/)[0])
+      .filter(Boolean),
+  ]
+}
+
+/** Width requested by a photo URL, or null for a bare original. */
+function requestedWidth(url: string): number | null {
+  const w = new URL(url, 'http://localhost').searchParams.get('w')
+  return w === null ? null : Number(w)
+}
+
 async function renderPage(folder: string) {
   return render(await VehiclePage({ params: Promise.resolve({ folder }) }))
 }
@@ -26,7 +43,13 @@ describe('vehicle listing page', () => {
     expect(imgs).toHaveLength(n)
     imgs.forEach((img, i) => {
       const nn = String(i + 1).padStart(2, '0')
-      expect(img.getAttribute('src')).toBe(`/vehicles/${folder}/photos/${nn}.jpg`)
+      const base = `/vehicles/${folder}/photos/${nn}.jpg`
+      expect(img.getAttribute('src')).toBe(`${base}?w=300`)
+      expect(img.getAttribute('srcset')).toBe(
+        `${base}?w=200 200w, ${base}?w=300 300w, ${base}?w=400 400w, ${base}?w=800 800w`,
+      )
+      expect(img.getAttribute('sizes')).toBeTruthy()
+      expect(img.getAttribute('loading')).toBe('lazy')
     })
     expect(getByText(`${n} photos`)).toBeTruthy()
   })
@@ -52,10 +75,52 @@ describe('vehicle listing page', () => {
   it.each(CASES)('%s images exist on disk', async (folder) => {
     const { container } = await renderPage(folder)
     for (const img of container.querySelectorAll('img')) {
-      const filename = img.getAttribute('src')!.split('/').pop()!
+      const filename = new URL(img.getAttribute('src')!, 'http://localhost').pathname
+        .split('/')
+        .pop()!
       expect(existsSync(join(process.cwd(), 'data-2026-12-08', folder, filename))).toBe(true)
     }
   })
+
+  it.each(CASES)('%s no <img> requests an original or a width above 800', async (folder) => {
+    const { container } = await renderPage(folder)
+    const imgs = [...container.querySelectorAll('img')]
+    expect(imgs.length).toBeGreaterThan(0)
+    for (const img of imgs) {
+      expect(img.getAttribute('sizes')).toBeTruthy()
+      const urls = imgUrls(img)
+      expect(urls.length).toBeGreaterThan(1)
+      for (const url of urls) {
+        const w = requestedWidth(url)
+        expect(w, url).not.toBeNull()
+        expect(w!, url).toBeLessThanOrEqual(800)
+      }
+    }
+    // Lightbox (?w=1600) is closed, so nothing references it yet.
+    expect(container.innerHTML).not.toContain('w=1600')
+  })
+
+  it('every hero/tile URL resolves through the photo route as a resized image', async () => {
+    const folder = '2013-honda-pilot-ex-l'
+    const { container } = await renderPage(folder)
+    const urls = new Set(
+      [container.querySelector('img.hero-img')!, container.querySelector('.gallery img')!]
+        .flatMap(imgUrls),
+    )
+    for (const url of urls) {
+      const u = new URL(url, 'http://localhost')
+      const filename = u.pathname.split('/').pop()!
+      const res = await GET(
+        new Request(u, { headers: { accept: 'image/webp,*/*' } }),
+        { params: Promise.resolve({ folder, filename }) },
+      )
+      expect(res.status, url).toBe(200)
+      expect(res.headers.get('content-type'), url).toBe('image/webp')
+      const bytes = (await res.arrayBuffer()).byteLength
+      expect(bytes, url).toBeGreaterThan(0)
+      expect(bytes, url).toBeLessThan(getVehicle(folder)!.photos[0].bytes)
+    }
+  }, 60_000)
 
   it.each(CASES)('%s links back to the inventory', async (folder) => {
     const { getByRole } = await renderPage(folder)
@@ -80,7 +145,12 @@ describe('vehicle listing page', () => {
     const { container } = await renderPage(folder)
     const hero = container.querySelector('img.hero-img')!
     expect(hero).not.toBeNull()
-    expect(hero.getAttribute('src')).toBe(`/vehicles/${folder}/photos/01.jpg`)
+    const base = `/vehicles/${folder}/photos/01.jpg`
+    expect(hero.getAttribute('src')).toBe(`${base}?w=800`)
+    expect(hero.getAttribute('srcset')).toBe(`${base}?w=400 400w, ${base}?w=800 800w`)
+    expect(hero.getAttribute('sizes')).toBeTruthy()
+    expect(hero.getAttribute('fetchpriority')).toBe('high')
+    expect(hero.getAttribute('decoding')).toBe('async')
     expect(hero.getAttribute('alt')).toBe(`${title} photo 1 of ${n}`)
     expect(hero.getAttribute('loading')).toBeNull()
     expect(hero.closest('section[aria-label="Photo gallery"]')).toBeNull()

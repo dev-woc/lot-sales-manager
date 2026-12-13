@@ -9,7 +9,35 @@ import type {
 } from 'react'
 import './gallery.css'
 
-export type GalleryPhoto = { src: string; alt: string }
+/**
+ * One gallery photo. URLs are built server-side by page.tsx:
+ * - `src`/`srcSet`: resized thumbnails (`?w=` <= 800, never the original)
+ * - `fullSrc`: the lightbox image (`?w=1600`), only fetched once opened
+ */
+export type GalleryPhoto = {
+  src: string
+  srcSet: string
+  fullSrc: string
+  alt: string
+}
+
+/**
+ * Rendered tile width per breakpoint. Must track gallery.css
+ * (`repeat(auto-fill, minmax(min(9rem, 100%), 1fr))`, 0.5rem gap) inside
+ * `main.vehicle-detail` (app/globals.css: 1rem padding <=767px, 1.5rem
+ * above, max-width 72rem). Content width W = vw - 2rem below 768px.
+ * - <=327px: 1 column, tile = W
+ * - 328-479px: 2 columns, tile = (W - 0.5rem) / 2 (max ~220px)
+ * - 480-631px: 3 columns, tile = (W - 1rem) / 3 (max ~194px)
+ * - 632-767px: 4 columns, tile = (W - 1.5rem) / 4 (max ~182px)
+ * - >=768px: 4-7 columns, tiles 144-182px, so a fixed 11.5rem upper bound.
+ */
+export const GALLERY_TILE_SIZES =
+  '(max-width: 327px) calc(100vw - 2rem), ' +
+  '(max-width: 479px) calc(50vw - 1.25rem), ' +
+  '(max-width: 631px) calc(33.33vw - 1rem), ' +
+  '(max-width: 767px) calc(25vw - 0.875rem), ' +
+  '11.5rem'
 
 /** Minimum horizontal pointer travel (px) that counts as a swipe. */
 const SWIPE_THRESHOLD = 50
@@ -135,7 +163,16 @@ export default function PhotoGallery({
                 onClick={() => openAt(i)}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={photo.src} alt={photo.alt} loading="lazy" />
+                <img
+                  src={photo.src}
+                  srcSet={photo.srcSet}
+                  sizes={GALLERY_TILE_SIZES}
+                  width={400}
+                  height={300}
+                  alt={photo.alt}
+                  loading="lazy"
+                  decoding="async"
+                />
               </button>
             </li>
           ))}
@@ -157,7 +194,7 @@ export default function PhotoGallery({
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               className="lightbox-img"
-              src={current.src}
+              src={current.fullSrc}
               alt={current.alt}
               draggable={false}
             />

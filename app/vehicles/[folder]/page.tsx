@@ -14,6 +14,27 @@ import { vehicleAging } from '../../../lib/aging'
 import PhotoGallery from './PhotoGallery'
 import AgingBadge from '../AgingBadge'
 
+// Allowed `?w=` widths of the photo route (mirrors PHOTO_WIDTHS in
+// lib/photo-resize.ts, which is server-only/sharp and must not be imported here).
+type PhotoWidth = 200 | 300 | 400 | 800 | 1600
+const TILE_WIDTHS: PhotoWidth[] = [200, 300, 400, 800]
+const HERO_WIDTHS: PhotoWidth[] = [400, 800]
+const LIGHTBOX_WIDTH: PhotoWidth = 1600
+
+/**
+ * Hero rendered width. Must track `.vehicle-hero` / `main.vehicle-detail`
+ * in app/globals.css:
+ * - <=767px: single column, main padding 1rem -> 100vw - 2rem
+ * - >=768px: `minmax(0,3fr) minmax(16rem,2fr)` with 1rem gap inside
+ *   min(100vw - 3rem, 72rem); the 2fr track always exceeds 16rem here, so
+ *   hero = 3/5 * (100vw - 3rem - 1rem) = 60vw - 2.4rem
+ * - >=1200px: main hits 72rem (1152px) -> 3/5 * (1152 - 16) = 682px
+ */
+const HERO_SIZES =
+  '(max-width: 767px) calc(100vw - 2rem), ' +
+  '(max-width: 1199px) calc(60vw - 2.4rem), ' +
+  '682px'
+
 // Days on lot depends on "now", so this page must render per request.
 export const dynamic = 'force-dynamic'
 
@@ -47,7 +68,10 @@ export default async function VehiclePage({
   const photos = [...v.photos].sort((a, b) => a.position - b.position)
   const n = photos.length
   const first = photos[0]
-  const photoSrc = (filename: string) => `/vehicles/${folder}/photos/${filename}`
+  const photoSrc = (filename: string, w: PhotoWidth) =>
+    `/vehicles/${folder}/photos/${filename}?w=${w}`
+  const srcSet = (filename: string, widths: PhotoWidth[]) =>
+    widths.map((w) => `${photoSrc(filename, w)} ${w}w`).join(', ')
   const { days, bucket } = vehicleAging(v, new Date())
 
   const facts: Array<[string, string, ReactNode]> = [
@@ -90,7 +114,13 @@ export default async function VehiclePage({
           // eslint-disable-next-line @next/next/no-img-element
           <img
             className="hero-img"
-            src={photoSrc(first.filename)}
+            src={photoSrc(first.filename, 800)}
+            srcSet={srcSet(first.filename, HERO_WIDTHS)}
+            sizes={HERO_SIZES}
+            width={800}
+            height={600}
+            fetchPriority="high"
+            decoding="async"
             alt={`${title} photo 1 of ${n}`}
           />
         )}
@@ -108,7 +138,9 @@ export default async function VehiclePage({
       <PhotoGallery
         title={title}
         photos={photos.map((p) => ({
-          src: photoSrc(p.filename),
+          src: photoSrc(p.filename, 300),
+          srcSet: srcSet(p.filename, TILE_WIDTHS),
+          fullSrc: photoSrc(p.filename, LIGHTBOX_WIDTH),
           alt: `${title} photo ${p.position} of ${n}`,
         }))}
       />
