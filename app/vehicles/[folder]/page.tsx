@@ -5,6 +5,7 @@ import { notFound } from 'next/navigation'
 import { getAllVehicles, getVehicle, vehicleTitle } from '../../../lib/vehicles'
 import {
   displayDollars,
+  displayFrontGross,
   displayMileage,
   displayValue,
   pluralize,
@@ -162,7 +163,7 @@ export default async function VehiclePage({
             className={isLoss ? 'loss' : undefined}
             data-loss={isLoss ? 'true' : undefined}
           >
-            {displayDollars(fg)}
+            {displayFrontGross(fg)}
           </dd>
         </div>
       </dl>

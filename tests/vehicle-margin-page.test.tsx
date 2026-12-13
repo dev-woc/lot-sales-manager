@@ -51,14 +51,22 @@ const fixtures = vi.hoisted(() => {
     mileage: 123456,
     price_cents: 590000,
   }
+  // Price is 49 cents below all-in cost: a sub-$1 loss.
+  const SMALL_LOSS = {
+    ...FULL,
+    folderName: 'way161-fixture-small-loss',
+    price_cents: 639951,
+  }
   return {
     FULL,
     ONE_MISSING,
     LOSS,
+    SMALL_LOSS,
     byFolder: {
       [FULL.folderName]: FULL,
       [ONE_MISSING.folderName]: ONE_MISSING,
       [LOSS.folderName]: LOSS,
+      [SMALL_LOSS.folderName]: SMALL_LOSS,
     } as Record<string, unknown>,
   }
 })
@@ -203,6 +211,16 @@ describe('vehicle page margin rows', () => {
     expect(frontGross.getAttribute('data-loss')).toBe('true')
     // The cost rows themselves are not loss-styled.
     expect(container.querySelector('dd[data-calc="all_in_cost"]')?.classList.contains('loss')).toBe(false)
+  })
+
+  it('shows a minus sign for a sub-$1 loss styled as a loss', async () => {
+    const { container } = await renderPage(fixtures.SMALL_LOSS.folderName)
+
+    const frontGross = container.querySelector('dd[data-calc="front_gross"]')!
+    expect(frontGross.textContent).toBe('-$0')
+    expect(frontGross.textContent!.startsWith('-')).toBe(true)
+    expect(frontGross.classList.contains('loss')).toBe(true)
+    expect(frontGross.getAttribute('data-loss')).toBe('true')
   })
 
   it('renders entered mileage with thousands separators and a unit', async () => {

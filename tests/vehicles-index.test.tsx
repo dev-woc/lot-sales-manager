@@ -31,12 +31,12 @@ describe('VehicleIndex', () => {
       const src = li.querySelector('img')?.getAttribute('src') ?? ''
       expect(src).toBe(`/vehicles/${v.folderName}/photos/01.jpg?w=400`)
       expect(existsSync(join(process.cwd(), 'data-2026-12-08', v.folderName, '01.jpg'))).toBe(true)
-      expect(li.querySelector('[data-field="days"]')?.textContent).toBe('On lot 3 days')
+      expect(li.querySelector('[data-field="days"]')?.textContent).toBe('On lot: 3 days')
       const badge = li.querySelector('[data-field="bucket"]')!
       expect(badge.textContent).toBe('0-30 days')
       expect(badge.classList.contains('aging-badge')).toBe(true)
       expect(badge.getAttribute('data-tone')).toBe('fresh')
-      expect(li.textContent).toBe(`${vehicleTitle(v)}On lot 3 days0-30 days`)
+      expect(li.textContent).toBe(`${vehicleTitle(v)}On lot: 3 days0-30 days`)
       // Bucket text is always labelled with "days"; never a bare "0-30".
       expect(li.textContent).not.toMatch(/0-30(?! days)/)
     })
@@ -48,11 +48,11 @@ describe('VehicleIndex', () => {
 
   it.each([
     // 2026-12-08 is the shared placeholder intake date.
-    [new Date(Date.UTC(2026, 11, 8)), 'On lot 0 days', '0-30 days', 'fresh'],
-    [new Date(Date.UTC(2026, 11, 9)), 'On lot 1 day', '0-30 days', 'fresh'],
-    [new Date(Date.UTC(2027, 0, 22)), 'On lot 45 days', '31-45 days', 'amber'],
-    [new Date(Date.UTC(2027, 0, 23)), 'On lot 46 days', '46-60 days', 'orange'],
-    [new Date(Date.UTC(2027, 1, 7)), 'On lot 61 days', '60+ days', 'red'],
+    [new Date(Date.UTC(2026, 11, 8)), 'On lot: 0 days', '0-30 days', 'fresh'],
+    [new Date(Date.UTC(2026, 11, 9)), 'On lot: 1 day', '0-30 days', 'fresh'],
+    [new Date(Date.UTC(2027, 0, 22)), 'On lot: 45 days', '31-45 days', 'amber'],
+    [new Date(Date.UTC(2027, 0, 23)), 'On lot: 46 days', '46-60 days', 'orange'],
+    [new Date(Date.UTC(2027, 1, 7)), 'On lot: 61 days', '60+ days', 'red'],
   ])('asOf %s shows %s / %s', (asOf, days, bucket, tone) => {
     const { container } = render(<VehicleIndex vehicles={getAllVehicles()} asOf={asOf} />)
     const lis = items(container)
@@ -130,7 +130,7 @@ describe('VehicleIndex card grid (WAY-157)', () => {
     const lis = items(container)
     expect(lis).toHaveLength(9)
     for (const li of lis) {
-      expect(li.querySelector('.vehicle-card-days')?.textContent).toBe('On lot 3 days')
+      expect(li.querySelector('.vehicle-card-days')?.textContent).toBe('On lot: 3 days')
       const badge = li.querySelector('.aging-badge')
       expect(badge?.textContent).toBe('0-30 days')
       expect(badge?.getAttribute('data-bucket')).toBe('0-30')
@@ -150,7 +150,7 @@ describe('VehicleIndex card grid (WAY-157)', () => {
     const lis = items(container)
     expect(lis).toHaveLength(9)
     for (const li of lis) {
-      expect(li.querySelector('[data-field="days"]')?.textContent).toBe(`On lot ${expected}`)
+      expect(li.querySelector('[data-field="days"]')?.textContent).toBe(`On lot: ${expected}`)
     }
     if (expected === '1 day') {
       expect(container.textContent ?? '').not.toContain('1 days')
@@ -189,7 +189,7 @@ describe('VehicleIndex card grid (WAY-157)', () => {
     expect(placeholder?.classList.contains('vehicle-thumb')).toBe(true)
     expect(a.contains(placeholder)).toBe(true)
     expect(li.querySelector('[data-field="title"]')?.textContent).toBe(vehicleTitle(base))
-    expect(li.querySelector('.vehicle-card-days')?.textContent).toBe('On lot 3 days')
+    expect(li.querySelector('.vehicle-card-days')?.textContent).toBe('On lot: 3 days')
     // Other cards are unaffected.
     for (const other of lis.slice(1)) {
       expect(other.querySelector('img')).not.toBeNull()
@@ -329,7 +329,7 @@ describe('/vehicles page', () => {
     expect(lis).toHaveLength(9)
     for (const li of lis) {
       expect(li.querySelector('[data-field="bucket"]')?.textContent).toBe('46-60 days')
-      expect(li.querySelector('[data-field="days"]')?.textContent).toBe('On lot 46 days')
+      expect(li.querySelector('[data-field="days"]')?.textContent).toBe('On lot: 46 days')
     }
     vi.useRealTimers()
   })

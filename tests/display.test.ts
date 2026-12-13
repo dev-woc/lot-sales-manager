@@ -8,6 +8,7 @@ import {
   agingBucketTone,
   displayCents,
   displayDollars,
+  displayFrontGross,
   displayMileage,
   displayValue,
   pluralize,
@@ -203,6 +204,33 @@ describe('displayDollars', () => {
     for (const cents of [0, 1, 49, 50, 99, 1050, 12345, -12345, 1299500, 100000001]) {
       expect(displayDollars(cents)).not.toContain('.')
     }
+  })
+
+  it('rounds halves away from zero, symmetric for losses', () => {
+    expect(displayDollars(250)).toBe('$3')
+    expect(displayDollars(-250)).toBe('-$3')
+    expect(displayDollars(-50)).toBe('-$1')
+  })
+})
+
+describe('displayFrontGross', () => {
+  it('always shows a minus sign for a loss, even under $1', () => {
+    expect(displayFrontGross(-49)).toBe('-$0')
+    expect(displayFrontGross(-1)).toBe('-$0')
+    expect(displayFrontGross(-50000)).toBe('-$500')
+    expect(displayFrontGross(-250)).toBe('-$3')
+  })
+
+  it('matches displayDollars for non-negative values', () => {
+    expect(displayFrontGross(0)).toBe('$0')
+    expect(displayFrontGross(49)).toBe('$0')
+    expect(displayFrontGross(1299500)).toBe('$12,995')
+  })
+
+  it('renders missing / non-finite as not entered', () => {
+    expect(displayFrontGross(null)).toBe('not entered')
+    expect(displayFrontGross(undefined)).toBe(NOT_ENTERED)
+    expect(displayFrontGross(NaN)).toBe(NOT_ENTERED)
   })
 })
 

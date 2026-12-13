@@ -81,8 +81,9 @@ export function displayMileage(v: number | null | undefined): string {
 
 /**
  * Render an amount in cents as whole USD dollars, e.g. `$12,995`. Display
- * only: storage stays in cents. Rounds half-up to the nearest dollar and
- * normalises `-0`, so a small negative never renders as `-$0`.
+ * only: storage stays in cents. Rounds halves away from zero (so `-250` is
+ * `-$3`, symmetric with `250` -> `$3`) and normalises `-0`, so a small
+ * negative never renders as `-$0` (see `displayFrontGross` for losses).
  *
  * A missing value (`null`/`undefined`) or a non-finite number is
  * `NOT_ENTERED` -- never coerced to `0`. A real `0` is a deliberate entry and
@@ -92,12 +93,29 @@ export function displayDollars(cents: number | null | undefined): string {
   if (isMissingNumber(cents)) {
     return NOT_ENTERED
   }
-  const dollars = Math.round(cents / 100) || 0
+  const dollars = Math.sign(cents) * Math.round(Math.abs(cents) / 100) || 0
   // Format the magnitude and prepend an ASCII hyphen-minus ourselves so the
   // output is `-$500` regardless of ICU version / locale data (never `($500)`
   // accounting style, never a Unicode minus U+2212, never `$-500`).
   const magnitude = WHOLE_DOLLARS.format(Math.abs(dollars))
   return dollars < 0 ? `-${magnitude}` : magnitude
+}
+
+/**
+ * Render a front gross (cents) as whole dollars, always showing a minus sign
+ * for a loss. Unlike `displayDollars`, a sub-$1 loss (e.g. `-49`) renders
+ * `-$0` rather than `$0`, so a value shown in loss styling never reads as a
+ * non-negative figure. Missing / non-finite values are `NOT_ENTERED`.
+ */
+export function displayFrontGross(cents: number | null | undefined): string {
+  if (isMissingNumber(cents)) {
+    return NOT_ENTERED
+  }
+  const text = displayDollars(cents)
+  if (cents < 0 && !text.startsWith('-')) {
+    return `-${text}`
+  }
+  return text
 }
 
 /**

@@ -242,7 +242,7 @@ main.inventory {
   font-size: 0.9rem;
 }
 
-/* "On lot N days" line: muted meta styling, never split mid-phrase. */
+/* "On lot: N days" line: muted meta styling, never split mid-phrase. */
 .vehicle-card-days {
   color: var(--muted);
   font-size: 0.9rem;

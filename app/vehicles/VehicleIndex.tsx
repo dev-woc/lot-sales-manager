@@ -50,7 +50,7 @@ export default function VehicleIndex({
                 </span>
                 <span className="vehicle-card-meta">
                   <span className="vehicle-card-days" data-field="days">
-                    {`On lot ${pluralize(days, 'day')}`}
+                    {`On lot: ${pluralize(days, 'day')}`}
                   </span>
                   <AgingBadge bucket={bucket} data-field="bucket" data-bucket={bucket} />
                 </span>
