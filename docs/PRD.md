@@ -192,6 +192,7 @@ deviate:
    pipeline, next three actions).
    — DONE (lib/status-report.ts + GET /api/status, text/plain; blocking decisions sourced from PRD §2/§3/§4 open TBDs)
 7. Deploy: Vercel + Neon production deploy, live URL, smoke-tested.
+   — DONE (live at https://lot-sales-manager.vercel.app, verified 2026-12-13: /, /vehicles, /api/status all 200, real data rendering)
 
 ## 10. Success criteria for v1
 
